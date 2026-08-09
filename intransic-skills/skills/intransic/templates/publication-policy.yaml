@@ -1,0 +1,94 @@
+# Publication Policy — what may appear in trust/
+version: 1
+last_updated: 2026-07-25
+posture: conservative        # decision recorded 2026-07-25
+
+posture_definition: >
+  Conservative: only claims with passing tests or direct observation are published as
+  "verified". Implemented capabilities lacking confirming evidence may be published ONLY
+  with an explicit maturity label. Anything contradicted, planned or unknown is withheld
+  entirely. Preference is to publish less and stand behind all of it.
+
+# ---------------------------------------------------------------- HARD RULES
+must_never_publish:
+  - id: P-01
+    rule: Secrets, credentials, keys, tokens or connection strings, in any form.
+  - id: P-02
+    rule: Any claim whose ledger entry has status 'contradicted'.
+  - id: P-03
+    rule: Any claim whose ledger entry has public_safe false.
+  - id: P-04
+    rule: Specifics of an unremediated security finding.
+    rationale: >
+      Publishing an exploitable detail before it is fixed increases risk to users without
+      giving them anything they can act on. The EXISTENCE of a withheld category is
+      disclosed in limitations.md so the omission is not itself a deception.
+  - id: P-05
+    rule: Internal hostnames, resource names, private endpoints or subscription identifiers.
+  - id: P-06
+    rule: Customer, patient or individual identities, or any personal data.
+  - id: P-07
+    rule: Proprietary algorithms or confidential business logic.
+  - id: P-08
+    rule: Operational weaknesses (capacity limits, single points of failure, known outages).
+  - id: P-09
+    rule: A compliance, certification or audit claim without a citable report or certificate.
+  - id: P-10
+    rule: Restricted promotional terms (see validation-rules.yaml settings.restricted_terms).
+
+# --------------------------------------------------------------- PERMITTED
+may_publish:
+  - Claims with status verified, implemented_unverified or partial AND public_safe true.
+  - Stable evidence identifiers (never the underlying paths).
+  - Approved public_wording from the ledger, verbatim.
+  - Limitations, gaps and things explicitly not claimed.
+  - Architectural description at a level that does not aid an attacker.
+
+# ------------------------------------------------------------------ WORDING
+wording_rules:
+  - id: W-01
+    rule: Public wording is fixed in the ledger. Trust pages are generated from it, never hand-edited.
+    enforced_by: T-04
+  - id: W-02
+    rule: Every published claim carries a status marker and evidence identifier.
+  - id: W-03
+    rule: Prefer "the repository currently implements", "evidence reviewed on [date] shows",
+          "this control is implemented but has not been independently audited",
+          "this capability is partial", "this remains planned".
+  - id: W-04
+    rule: State what is NOT claimed wherever a reader might otherwise assume it.
+  - id: W-05
+    rule: Never imply independent verification that has not occurred.
+
+# ------------------------------------------------------------- DECISION LOG
+decisions:
+  - date: 2026-07-25
+    decision: Conservative posture adopted.
+    rationale: >
+      System handles health-related data and has an unverified test suite. Over-claiming
+      carries materially more downside than under-claiming.
+  - date: 2026-07-25
+    decision: AUTH-003 withheld despite status 'verified'.
+    rationale: >
+      The control is genuinely implemented and verified for SecurityContextService
+      consumers, but AUTH-006 is a live, unremediated exception. Publishing "identity comes
+      only from the verified token" would mislead. Withheld in full rather than hedged - a
+      hedge would also risk signalling an unpatched gap. Restore when AUTH-006 closes.
+  - date: 2026-07-25
+    decision: PRIV-001 (consent) withheld despite a sound implementation.
+    rationale: Tests red (TEST-003). Conservative posture forbids claiming an unverified capability.
+  - date: 2026-07-25
+    decision: De-identification withheld and explicitly disclaimed in trust/privacy.md.
+    rationale: >
+      PRIV-002 contradicted - bound to a pass-through mock. Because internal documentation
+      HAS claimed it, silence would be insufficient; an explicit disclaimer was published.
+
+review:
+  required_before_publication: true
+  reviewer_role: Someone other than the author of the change
+  checklist:
+    - Every claim traces to a ledger entry with supporting evidence.
+    - No contradicted, planned or unknown claim appears.
+    - validate_trust_wall.py reports no T-* errors.
+    - limitations.md reflects current gaps.
+    - Removed claims were removed because evidence changed, not because they were inconvenient.

@@ -1,0 +1,78 @@
+# Intransic configuration — {{SYSTEM_NAME}}
+#
+# The one file that is genuinely per-repository. Everything else in intransic/
+# is either generated from evidence or carried in unchanged from the skill.
+
+version: 1
+last_updated: "0000-00-00"        # CHANGE ME — ISO date of this assessment
+
+system:
+  name: CHANGE_ME                 # repository name
+  display_name: CHANGE_ME        # how it is referred to in public assets
+  repository_root: .
+  primary_language: CHANGE_ME
+  toolchain: []                         # e.g. [dotnet, python, bash, terraform]
+
+scope:
+  # Assessed by this process. Be specific: a scope that says "everything" gets
+  # skimmed, and a skimmed assessment produces confident wrong claims.
+  includes: []
+  # Excluded — and say WHY. "Not important" is rarely the real reason, and a
+  # future run needs to know whether the exclusion still holds.
+  excludes: []
+
+artifacts:
+  foundation: foundation/foundation.yaml
+  foundation_readable: foundation/FOUNDATION.md
+  ledger: intransic/internal/evidence-ledger.yaml
+  trust_public: trust/
+  agent_guide: AGENTS.md
+
+authority:
+  # Precedence when sources disagree. Higher wins.
+  order:
+    - implementation
+    - executed_tests
+    - direct_observation
+    - configuration_and_schema
+    - infrastructure
+    - documentation
+  notes: >
+    Documentation is a claim to be verified, never evidence. Record here how far
+    this repository's documentation can be trusted, and what the assessment found
+    when it checked — the ordering should read as load-bearing, not ceremonial.
+
+validation:
+  runner: python3
+  scripts:
+    - intransic/validation/validate_evidence.py
+    - intransic/validation/validate_foundation.py
+    - intransic/validation/validate_trust_wall.py
+  requirements: intransic/validation/requirements.txt
+  dependency_note: >
+    Validator dependencies are development-only. They must not be added to the
+    application's own manifest and never ship in the deployed application.
+
+revalidation:
+  cadence_days: 90
+  triggers:
+    # Events that invalidate a claim faster than the cadence does. Name the
+    # actual files and attributes for this repository, not the categories.
+    - Any change to authentication, authorisation or CORS configuration
+    - Any change to the identity-resolution component
+    - Any change to an authorisation attribute or guard
+    - Any change to entities carrying regulated or personal data
+    - Any new external integration or outbound data flow
+    - Before any release
+
+known_state:
+  # Recorded so a future run can tell "still broken" from "newly broken".
+  assessed_commit: CHANGE_ME       # short SHA the assessment ran against
+  gating_defects: []
+  #  - id: SEC-001
+  #    summary: …
+  #    owner_action: …
+  expected_validator_failures: []
+  # Rules that SHOULD fail until the corresponding defect is remediated.
+  # A clean run before remediation means the checks have been weakened, not
+  # that the problems are solved. Remove each entry as its defect closes.

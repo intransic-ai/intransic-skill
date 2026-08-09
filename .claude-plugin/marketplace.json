@@ -1,0 +1,31 @@
+{
+  "name": "intransic",
+  "owner": {
+    "name": "Intransic Data Pty Ltd",
+    "url": "https://intransic.com"
+  },
+  "description": "Intransic — evidence-backed Foundation and Trust Wall for a repository. Every claim traces to executable evidence, and nothing publishes beyond what the evidence carries.",
+  "plugins": [
+    {
+      "name": "intransic",
+      "source": "./intransic-skills",
+      "description": "Build or maintain an evidence-backed Foundation and Trust Wall for a repository — a canonical description of what the system actually is, an evidence ledger where every claim traces to a file, test or observation, a restrained public trust package generated from that ledger, and validators that fail when a claim outruns its evidence.",
+      "version": "0.2.1",
+      "author": {
+        "name": "Intransic Data Pty Ltd",
+        "url": "https://intransic.com"
+      },
+      "homepage": "https://github.com/intransic/intransic-skill",
+      "license": "Apache-2.0",
+      "keywords": [
+        "intransic",
+        "evidence",
+        "trust wall",
+        "foundation",
+        "assurance",
+        "documentation drift",
+        "code review"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "intransic/schemas/trust-claim.schema.json",
+  "title": "Intransic Trust Wall Claim Set",
+  "description": "Public claim set. Generated from the evidence ledger — never hand-edited.",
+  "type": "object",
+  "required": ["schema", "system", "foundation_version", "last_validated", "independently_audited", "claims"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "intransic/trust-claim/v1" },
+    "system": { "type": "string" },
+    "foundation_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "last_validated": { "type": "string", "format": "date" },
+    "verification_method": { "type": "string" },
+    "independently_audited": {
+      "type": "boolean",
+      "description": "Must be false unless an external audit report can be cited."
+    },
+    "certified": {
+      "type": "array",
+      "description": "Standards certifications actually held. Empty unless a certificate exists.",
+      "items": { "type": "string" }
+    },
+    "claims": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/claim" }
+    }
+  },
+  "$defs": {
+    "claim": {
+      "type": "object",
+      "required": ["id", "section", "claim", "status", "evidence", "last_checked"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^(ARCH|AUTH|SEC|PRIV|DATA|API|REL|OBS|TEST|OPS|GOV|INT)-\\d{3}$" },
+        "section": { "type": "string" },
+        "claim": {
+          "type": "string",
+          "minLength": 10,
+          "description": "Must match public_wording in the ledger exactly.",
+          "not": {
+            "pattern": "(?i)(enterprise-grade|bank-grade|military-grade|fully secure|completely private|100% secure|unhackable|production ready|compliant with all)"
+          }
+        },
+        "status": {
+          "enum": ["verified", "implemented_unverified", "partial"],
+          "description": "Publishable statuses only. planned/unknown/contradicted/deprecated must never appear."
+        },
+        "confidence": { "enum": ["high", "medium", "low", "unknown"] },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^(ARCH|AUTH|SEC|PRIV|DATA|API|REL|OBS|TEST|OPS|GOV|INT)-\\d{3}$" }
+        },
+        "last_checked": { "type": "string", "format": "date" }
+      }
+    }
+  }
+}

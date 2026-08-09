@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "intransic/schemas/evidence.schema.json",
+  "title": "Intransic Evidence Ledger",
+  "description": "Source of truth behind Foundation and Trust Wall claims. Internal only.",
+  "type": "object",
+  "required": ["meta", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "meta": {
+      "type": "object",
+      "required": ["repository", "assessed_commit", "assessment_date", "foundation_version"],
+      "properties": {
+        "repository": { "type": "string" },
+        "assessed_commit": { "type": "string" },
+        "assessed_branch": { "type": "string" },
+        "assessment_date": { "type": "string", "format": "date" },
+        "foundation_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "scope_excludes": { "type": "array", "items": { "type": "string" } },
+        "status_values": { "type": "array", "items": { "type": "string" } },
+        "confidence_values": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "status": {
+      "enum": ["verified", "implemented_unverified", "partial", "planned", "deprecated", "contradicted", "unknown"]
+    },
+    "confidence": { "enum": ["high", "medium", "low", "unknown"] },
+    "strength": {
+      "enum": ["existence", "implementation", "behavioural", "operational", "deployed", "independent"],
+      "description": "What this item actually establishes. existence: a file, symbol or interface is present. implementation: an active code path or committed configuration. behavioural: an executed test asserts the behaviour. operational: the running system was directly observed. deployed: production configuration or telemetry. independent: external audit or certification. Omit to accept the default for the evidence type; set it explicitly to record that a citation is weaker than its type suggests — a dormant interface cited as implementation is existence."
+    },
+    "evidenceItem": {
+      "type": "object",
+      "required": ["type", "explanation"],
+      "properties": {
+        "type": {
+          "enum": ["implementation", "configuration", "test", "schema", "observation", "documentation", "git", "infrastructure"]
+        },
+        "strength": { "$ref": "#/$defs/strength" },
+        "path": { "type": ["string", "null"], "description": "Repository-relative path. Null permitted only for git/observation evidence." },
+        "symbol": { "type": "string" },
+        "line": { "type": "integer", "minimum": 1 },
+        "key": { "type": "string" },
+        "test": { "type": "string" },
+        "explanation": { "type": "string", "minLength": 10 }
+      },
+      "allOf": [
+        {
+          "comment": "Non-git, non-observation evidence must carry a resolvable path.",
+          "if": { "properties": { "type": { "enum": ["implementation", "configuration", "schema", "documentation", "infrastructure"] } } },
+          "then": { "required": ["path"], "properties": { "path": { "type": "string", "minLength": 1 } } }
+        }
+      ]
+    },
+    "entry": {
+      "type": "object",
+      "required": ["id", "category", "claim", "status", "confidence", "evidence", "public_safe", "last_validated"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^(ARCH|AUTH|SEC|PRIV|DATA|API|REL|OBS|TEST|OPS|GOV|INT)-\\d{3}$"
+        },
+        "category": { "type": "string" },
+        "claim": { "type": "string", "minLength": 10 },
+        "status": { "$ref": "#/$defs/status" },
+        "confidence": { "$ref": "#/$defs/confidence" },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidenceItem" } },
+        "contradictions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["ref", "explanation"],
+            "properties": {
+              "ref": { "type": "string" },
+              "explanation": { "type": "string" }
+            }
+          }
+        },
+        "public_safe": { "type": "boolean" },
+        "public_wording": { "type": ["string", "null"] },
+        "publication_deferred_until": { "type": "string" },
+        "internal_notes": { "type": ["string", "null"] },
+        "owner": { "type": "string" },
+        "last_validated": { "type": "string", "format": "date" }
+      },
+      "allOf": [
+        {
+          "comment": "A verified claim must carry at least one piece of evidence.",
+          "if": { "properties": { "status": { "const": "verified" } } },
+          "then": { "properties": { "evidence": { "minItems": 1 } } }
+        },
+        {
+          "comment": "E-11. A verified claim needs behavioural evidence or stronger. That a file or symbol exists shows the code is present, not that the behaviour holds — the status for that is implemented_unverified.",
+          "if": { "required": ["status"], "properties": { "status": { "const": "verified" } } },
+          "then": {
+            "properties": {
+              "evidence": {
+                "contains": {
+                  "anyOf": [
+                    {
+                      "required": ["strength"],
+                      "properties": { "strength": { "enum": ["behavioural", "operational", "deployed", "independent"] } }
+                    },
+                    {
+                      "required": ["type"],
+                      "properties": {
+                        "type": { "enum": ["test", "observation"] },
+                        "strength": { "enum": ["behavioural", "operational", "deployed", "independent"] }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "comment": "E-12. Documentation is a claim to be verified, never evidence; a commit shows a change was made, not that it survived. Neither can be the only support for a publishable status.",
+          "if": {
+            "required": ["status"],
+            "properties": { "status": { "enum": ["verified", "implemented_unverified", "partial"] } }
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "contains": {
+                  "required": ["type"],
+                  "properties": { "type": { "not": { "enum": ["documentation", "git"] } } }
+                }
+              }
+            }
+          }
+        },
+        {
+          "comment": "A publishable entry must supply approved public wording.",
+          "if": { "properties": { "public_safe": { "const": true } } },
+          "then": {
+            "required": ["public_wording"],
+            "properties": { "public_wording": { "type": "string", "minLength": 10 } }
+          }
+        },
+        {
+          "comment": "A contradicted claim must never be publishable.",
+          "if": { "properties": { "status": { "const": "contradicted" } } },
+          "then": { "properties": { "public_safe": { "const": false } } }
+        }
+      ]
+    }
+  }
+}

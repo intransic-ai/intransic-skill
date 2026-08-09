@@ -1,0 +1,15 @@
+# OS / editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# Python — validators are run directly, never packaged
+.venv/
+__pycache__/
+*.pyc
+
+# Release artifacts — built by CI on tag, never committed
+dist/
+*.zip

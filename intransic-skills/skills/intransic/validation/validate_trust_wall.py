@@ -1,0 +1,398 @@
+#!/usr/bin/env python3
+"""Validate the public Trust Wall (rules T-01 .. T-14) and run repository
+conformance checks (R-*).
+
+Establishes that nothing is published which the ledger does not support, and that
+no secret-shaped or internal-only content has leaked into public files.
+
+It does NOT establish that the system is secure, private or compliant. In particular
+the config-secret scan cannot see git history: a secret removed from HEAD remains
+in history and this will not find it.
+
+The R-* checks are declared in validation-rules.yaml, not written here — they are
+stack-specific by nature, and a repository should be able to add one without
+editing Python. See the `repository_conformance` section of that file.
+
+Usage:  python3 intransic/validation/validate_trust_wall.py
+Exit:   0 = no errors, 1 = errors, 2 = missing dependency/file
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from datetime import date
+from pathlib import Path
+
+from _common import (  # type: ignore
+    PUBLISHABLE_STATUSES, REPO_ROOT, Report,
+    as_date, ledger_index, load_json, load_rules, public_files, validate_with_schema,
+)
+
+# Phrases indicating a restricted term is being disclaimed rather than asserted.
+NEGATION_RE = re.compile(
+    r"(do not|don't|does not|never|avoid|not claim|rather than|no claim|"
+    r"unfalsifiable|we prefer|not been|has not)", re.I)
+
+DEFAULT_INTERNAL_PATH_RE = r"\b(src|lib|app)/[A-Za-z0-9_]+\.[a-z]{2,4}\b"
+
+
+def check_claims(rep: Report, rules: dict, ledger: dict) -> None:
+    claims_path = rules["paths"]["claims"]
+    doc = load_json(claims_path)                                   # T-01 (parse)
+    validate_with_schema(doc, rules["paths"]["schemas"]["trust_claim"], rep, "T-01")
+
+    max_age = int(rules["settings"]["max_claim_age_days"])
+    today = date.today()
+
+    for c in doc.get("claims", []):
+        cid = c.get("id", "<unknown>")
+        refs = c.get("evidence") or []
+
+        rep.checked += 1
+        if not refs:                                               # T-02
+            rep.error("T-02", "published claim has no evidence reference", cid)
+
+        for ref in refs:                                           # T-03
+            rep.checked += 1
+            entry = ledger.get(ref)
+            if entry is None:
+                rep.error("T-03", f"evidence '{ref}' does not resolve to a ledger entry", cid)
+                continue
+
+            # T-04 wording must match ledger exactly
+            rep.checked += 1
+            if ref == cid:
+                approved = (entry.get("public_wording") or "").strip()
+                published = (c.get("claim") or "").strip()
+                if approved != published:
+                    rep.error("T-04", "published wording differs from ledger public_wording "
+                                      "(regenerate rather than hand-edit)", cid)
+
+            # T-05 / T-06 publishability
+            rep.checked += 1
+            if entry.get("status") not in PUBLISHABLE_STATUSES:
+                rep.error("T-05", f"claim sourced from '{ref}' has non-publishable status "
+                                  f"'{entry.get('status')}'", cid)
+            rep.checked += 1
+            if not entry.get("public_safe"):
+                rep.error("T-06", f"claim sourced from '{ref}' is marked public_safe: false", cid)
+
+        # T-14 staleness
+        rep.checked += 1
+        lc = as_date(c.get("last_checked"))
+        if lc is None:
+            rep.error("T-14", "last_checked missing or not an ISO date", cid)
+        elif (today - lc).days > max_age:
+            rep.warn("T-14", f"claim not rechecked for {(today - lc).days} days", cid)
+
+    # T-11 / T-12 audit and certification honesty
+    rep.checked += 1
+    if doc.get("independently_audited") is True:
+        rep.error("T-11", "independently_audited is true - an audit report reference is required")
+    rep.checked += 1
+    if doc.get("certified"):
+        rep.error("T-12", f"certifications claimed without certificate reference: {doc['certified']}")
+
+    print(f"Trust Wall: {len(doc.get('claims', []))} published claims "
+          f"| audited={doc.get('independently_audited')} | certified={doc.get('certified') or 'none'}")
+
+
+def scan_public_files(rep: Report, rules: dict) -> None:
+    settings = rules["settings"]
+    files = public_files(rules)
+    internal_path_re = settings.get("internal_path_pattern", DEFAULT_INTERNAL_PATH_RE)
+
+    for path in files:
+        rel = path.relative_to(REPO_ROOT).as_posix()
+        text = path.read_text(encoding="utf-8", errors="replace")
+
+        # T-07 secrets
+        for pat in settings["secret_patterns"]:
+            rep.checked += 1
+            if re.search(pat["pattern"], text):
+                rep.error("T-07", f"possible secret-shaped content ({pat['name']}) in public file", rel)
+
+        # T-08 internal markers
+        for marker in settings.get("internal_markers", []):
+            rep.checked += 1
+            if re.search(marker["pattern"], text):
+                rep.error("T-08", f"internal identifier exposed - {marker['reason']}", rel)
+
+        # T-09 restricted terms.
+        # Judge at line level: a line that disclaims a term (e.g. "We do not use
+        # 'bank-grade'...") is compliant, and a short lookbehind is too narrow to
+        # see the negation when several terms are listed together.
+        low_lines = text.lower().splitlines()
+        for term in settings["restricted_terms"]:
+            rep.checked += 1
+            needle = term.lower()
+            for line in low_lines:
+                if needle not in line:
+                    continue
+                if NEGATION_RE.search(line):
+                    continue
+                rep.error("T-09", f"restricted promotional term '{term}'", rel)
+                break
+
+        # T-10 internal repo paths
+        rep.checked += 1
+        if re.search(internal_path_re, text):
+            rep.warn("T-10", "public file references an internal repository path", rel)
+
+    # T-13 limitations page must exist and be substantive
+    rep.checked += 1
+    lim_rel = rules["paths"].get("limitations", "trust/limitations.md")
+    min_words = int(settings.get("min_limitations_words", 150))
+    lim = REPO_ROOT / lim_rel
+    if not lim.exists():
+        rep.error("T-13", f"{lim_rel} is missing - a trust package must disclose limitations")
+    elif len(lim.read_text(encoding="utf-8").split()) < min_words:
+        rep.error("T-13", f"{lim_rel} is too thin to be a meaningful disclosure")
+
+    print(f"Public scan: {len(files)} files checked")
+
+
+# ------------------------------------------------------------------ CONFORMANCE
+# Declared in validation-rules.yaml. Heuristic signals, never proofs: each rule
+# should carry an `establishes:` line saying what it does not show.
+
+def _matched_files(rule: dict) -> list[Path]:
+    out: list[Path] = []
+    excludes = set(rule.get("exclude") or [])
+    for pattern in rule.get("files") or []:
+        for p in sorted(REPO_ROOT.glob(pattern)):
+            rel = p.relative_to(REPO_ROOT).as_posix()
+            if p.is_file() and rel not in excludes and p not in out:
+                out.append(p)
+    return out
+
+
+def _rule_message(rule: dict, fallback: str) -> str:
+    return rule.get("message") or rule.get("rule") or fallback
+
+
+def _check_text(rep: Report, rule: dict, files: list[Path]) -> None:
+    """require: pattern must appear in at least one matched file.
+       forbid:  pattern must appear in none, unless `unless_within` is nearby."""
+    rid, sev = rule["id"], rule.get("severity", "error")
+    gate = rule.get("when_present")
+    context = int(rule.get("context_lines", 25))
+    unless = rule.get("unless_within")
+
+    bodies: list[tuple[Path, str]] = []
+    for p in files:
+        text = p.read_text(encoding="utf-8", errors="replace")
+        if gate and not re.search(gate, text):
+            continue          # rule not applicable to this file
+        bodies.append((p, text))
+
+    if gate and not bodies:
+        return                # gate matched nothing anywhere: not applicable
+
+    for pattern in rule.get("require") or []:
+        rep.checked += 1
+        if not any(re.search(pattern, text) for _, text in bodies):
+            where = ", ".join(p.relative_to(REPO_ROOT).as_posix() for p, _ in bodies)
+            rep.add(rid, sev, _rule_message(rule, f"required pattern not found: {pattern}"), where)
+
+    for pattern in rule.get("forbid") or []:
+        compiled = re.compile(pattern, re.I if rule.get("ignore_case") else 0)
+        for p, text in bodies:
+            rep.checked += 1
+            lines = text.splitlines()
+            for i, line in enumerate(lines):
+                if not compiled.search(line):
+                    continue
+                if unless:
+                    window = "\n".join(lines[max(0, i - context):i + context])
+                    if re.search(unless, window):
+                        continue
+                rel = p.relative_to(REPO_ROOT).as_posix()
+                rep.add(rid, sev, _rule_message(rule, f"forbidden pattern present: {pattern}")
+                        + f" (line {i + 1})", rel)
+                break
+
+
+def _check_config_secrets(rep: Report, rule: dict, files: list[Path]) -> None:
+    """Structural walk of JSON config for populated secret-shaped values.
+
+    Reads the working tree only. A secret removed from HEAD remains in git
+    history and this cannot see it.
+    """
+    rid, sev = rule["id"], rule.get("severity", "error")
+    key_re = re.compile(rule.get("key_pattern",
+                                 r"(?i)(secret|apikey|api_key|password|connectionstring|token)"))
+    placeholder_re = re.compile(rule.get("placeholder_pattern",
+                                         r"(?i)(REPLACE|EXAMPLE|your-|placeholder|\{\{)"))
+
+    for cfg in files:
+        rel = cfg.relative_to(REPO_ROOT).as_posix()
+        rep.checked += 1
+        try:
+            data = json.loads(cfg.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        hits: list[str] = []
+
+        def walk(node, p=""):
+            if isinstance(node, dict):
+                for k, v in node.items():
+                    walk(v, f"{p}/{k}")
+            elif isinstance(node, list):
+                for n, v in enumerate(node):
+                    walk(v, f"{p}/{n}")
+            elif isinstance(node, str) and node.strip():
+                if key_re.search(p) and not placeholder_re.search(node):
+                    hits.append(p)
+
+        walk(data)
+        if hits:
+            rep.add(rid, sev, f"tracked config contains {len(hits)} populated secret-shaped "
+                              f"value(s) - rotate and purge from history, removal from HEAD is "
+                              f"NOT sufficient", rel)
+
+
+def _check_mock_binding(rep: Report, rule: dict) -> None:
+    """A capability must not be described as active while bound to a mock.
+
+    A public file that explicitly disclaims the capability is compliant — indeed
+    it is what we want. Only a file mentioning it WITHOUT a disclaimer is flagged.
+    """
+    rid, sev = rule["id"], rule.get("severity", "error")
+    binding_file = REPO_ROOT / rule["binding_file"]
+    if not binding_file.exists():
+        return
+    if not re.search(rule["binding_pattern"],
+                     binding_file.read_text(encoding="utf-8", errors="replace")):
+        return                                  # not bound to the mock: nothing to police
+    requires = rule.get("requires_file")
+    if requires and not (REPO_ROOT / requires).exists():
+        return
+
+    mentions = re.compile(rule["public_mentions"], re.I)
+    disclaims = re.compile(rule["public_disclaims"], re.I)
+    for pattern in rule.get("public_files") or ["trust/*.md"]:
+        for p in sorted(REPO_ROOT.glob(pattern)):
+            rep.checked += 1
+            body = p.read_text(encoding="utf-8", errors="replace")
+            if mentions.search(body) and not disclaims.search(body):
+                rep.add(rid, sev, _rule_message(rule, "public file asserts a capability that is "
+                                                      "bound to a mock implementation"),
+                        p.relative_to(REPO_ROOT).as_posix())
+
+
+def _check_pii_coverage(rep: Report, rule: dict, files: list[Path]) -> None:
+    """Flag a PII-shaped field name that the Foundation never classifies.
+
+    A name match against `pii_name_patterns`, nothing more. It establishes that
+    the field's name string does not appear in the Foundation's data section —
+    NOT that the field is genuinely personal data (a name match can be a false
+    positive) and NOT that a field which IS named there is correctly classified,
+    protected, or that the classification is complete. Signal, not proof: this
+    is a prompt to look, not a verdict.
+
+    Existing fields at the time a rule is first written should be added to
+    `data.classifications[].fields` in the Foundation or to this rule's
+    `exclude_names`, whichever is true — silencing every existing hit to make
+    the check pass defeats the reason it exists.
+    """
+    rid, sev = rule["id"], rule.get("severity", "warning")
+    capture = re.compile(rule["capture"])
+    name_patterns = [re.compile(p) for p in rule.get("pii_name_patterns") or []]
+    exclude = set(rule.get("exclude_names") or [])
+
+    foundation_rel = rule.get("foundation_path", "foundation/foundation.yaml")
+    foundation_path = REPO_ROOT / foundation_rel
+    foundation_text = (foundation_path.read_text(encoding="utf-8", errors="replace")
+                        if foundation_path.exists() else "")
+
+    # Restrict the search to the data section onward, so a field name mentioned
+    # elsewhere in the Foundation (e.g. in a security control) doesn't count as
+    # classified. Correct only if data: is the last top-level section that can
+    # hold a classifications list — true of the shipped schema.
+    anchor = rule.get("foundation_section_anchor", "\n  data:")
+    idx = foundation_text.find(anchor)
+    section_text = foundation_text[idx:] if idx != -1 else foundation_text
+    if idx == -1 and foundation_text:
+        rep.warn(rid, f"anchor '{anchor}' not found in {foundation_rel} - "
+                      f"searched the whole file instead, which will under-report gaps")
+
+    seen: set[str] = set()
+    unclassified: dict[str, list[str]] = {}
+    for p in files:
+        text = p.read_text(encoding="utf-8", errors="replace")
+        for m in capture.finditer(text):
+            name = m.group(1)
+            if name in exclude or name in seen:
+                continue
+            if not any(pat.search(name) for pat in name_patterns):
+                continue
+            seen.add(name)
+            rep.checked += 1
+            if name not in section_text:
+                unclassified.setdefault(name, []).append(
+                    p.relative_to(REPO_ROOT).as_posix())
+
+    # Built directly rather than via _rule_message: the field name is the one
+    # thing that makes this finding actionable, and _rule_message prefers the
+    # rule's static description whenever one is set — which is always, since
+    # every rule carries `rule:`. Losing the name to that would make every
+    # finding read identically.
+    lead_in = rule.get("message") or "PII-shaped field is not named in the Foundation's data classifications"
+    for name, locations in sorted(unclassified.items()):
+        rep.add(rid, sev, f"{lead_in}: '{name}'", ", ".join(locations))
+
+
+CHECK_KINDS = {
+    "text": _check_text,
+    "config_secrets": _check_config_secrets,
+    "pii_coverage": _check_pii_coverage,
+}
+
+
+def repository_conformance(rep: Report, rules: dict) -> None:
+    declared = rules.get("repository_conformance") or []
+    if not declared:
+        rep.info("R-00", "no repository conformance rules declared - codebase checks skipped")
+        return
+
+    for rule in declared:
+        rid = rule.get("id", "R-??")
+        kind = rule.get("kind", "text")
+
+        if kind == "mock_binding":
+            _check_mock_binding(rep, rule)
+            continue
+
+        fn = CHECK_KINDS.get(kind)
+        if fn is None:
+            rep.warn(rid, f"unknown conformance kind '{kind}' - rule not executed")
+            continue
+
+        files = _matched_files(rule)
+        if not files:
+            # A rule whose target is missing is not a pass. Say so rather than
+            # counting silence as conformance.
+            if not rule.get("optional"):
+                rep.warn(rid, f"no file matched {rule.get('files')} - check skipped, "
+                              f"not passed")
+            continue
+        fn(rep, rule, files)
+
+    print(f"Conformance: {len(declared)} declared rule(s) evaluated")
+
+
+def main() -> int:
+    rules = load_rules()
+    ledger = ledger_index()
+    rep = Report("Trust Wall Validation")
+    check_claims(rep, rules, ledger)
+    scan_public_files(rep, rules)
+    repository_conformance(rep, rules)
+    return rep.emit()
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    raise SystemExit(main())

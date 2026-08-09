@@ -1,0 +1,379 @@
+# Intransic Validation Rules — {{SYSTEM_NAME}}
+#
+# Machine-readable rules enforced by the validators in intransic/validation/.
+#
+# SCOPE OF ASSURANCE (read this first):
+#   These checks establish that published claims are CONSISTENT WITH THEIR EVIDENCE.
+#   They CANNOT establish that the system is secure, correct, private or compliant.
+#   A fully passing run means "nothing is claimed that the ledger does not support" —
+#   nothing more. Static validation is not a substitute for testing or audit.
+#
+# F-*, E-* and T-* are stack-independent: keep them as they are.
+# R-* are yours to write. They encode structural properties of THIS codebase, and
+# are declared here rather than in Python so a repository can add one without
+# touching the validator.
+
+version: 1
+last_updated: "0000-00-00"        # CHANGE ME — ISO date of this assessment
+
+severities:
+  error: Blocks publication or merge.
+  warning: Requires human judgement; does not block.
+  info: Advisory.
+
+paths:
+  foundation: foundation/foundation.yaml
+  foundation_md: foundation/FOUNDATION.md
+  ledger: intransic/internal/evidence-ledger.yaml
+  claims: trust/claims.json
+  trust_dir: trust/
+  limitations: trust/limitations.md
+  schemas:
+    foundation: intransic/schemas/foundation.schema.json
+    evidence: intransic/schemas/evidence.schema.json
+    trust_claim: intransic/schemas/trust-claim.schema.json
+
+# ---------------------------------------------------------------- FOUNDATION
+foundation_integrity:
+  - id: F-01
+    rule: foundation.yaml parses as valid YAML.
+    severity: error
+  - id: F-02
+    rule: All required Foundation sections are present.
+    severity: error
+    establishes: Structural completeness only — not accuracy.
+  - id: F-03
+    rule: Every status value is drawn from the approved vocabulary.
+    severity: error
+  - id: F-04
+    rule: Every evidence reference resolves to a ledger entry.
+    severity: error
+  - id: F-05
+    rule: Every ledger ID appears in exactly one maturity bucket.
+    severity: error
+    rationale: An unclassified claim is an unreviewed claim.
+  - id: F-06
+    rule: Version matches semantic versioning; generated date is a valid ISO date.
+    severity: error
+  - id: F-07
+    rule: At least one invariant is declared, and each carries a status.
+    severity: error
+  - id: F-08
+    rule: Foundation version matches the ledger's foundation_version.
+    severity: error
+  - id: F-09
+    rule: An invariant with status contradicted is surfaced prominently.
+    severity: warning
+    rationale: A violated invariant is a defect, not a documentation nuance.
+  - id: F-10
+    rule: Every data classification's field entries cite a path that exists on disk.
+    severity: error
+    establishes: The cited file exists — NOT that the field is correctly classified.
+  - id: F-11
+    rule: Every processor entry is complete (name, category, data_shared, basis) and cites at least one evidence reference that resolves.
+    severity: error
+    rationale: An undocumented outbound data flow to a third party is exactly the kind of claim this process exists to surface.
+
+# ------------------------------------------------------------------ EVIDENCE
+evidence_integrity:
+  - id: E-01
+    rule: evidence-ledger.yaml parses and validates against evidence.schema.json.
+    severity: error
+  - id: E-02
+    rule: Evidence IDs are unique.
+    severity: error
+  - id: E-03
+    rule: Every entry with status verified carries at least one evidence item.
+    severity: error
+  - id: E-04
+    rule: Every implementation/configuration/schema/documentation/infrastructure evidence path exists on disk.
+    severity: error
+    establishes: The cited file exists — NOT that it contains what the explanation claims.
+  - id: E-05
+    rule: Entries with public_safe true supply non-empty public_wording.
+    severity: error
+  - id: E-06
+    rule: Entries with status contradicted have public_safe false.
+    severity: error
+    rationale: The single most important publication rule.
+  - id: E-07
+    rule: Every contradiction ref resolves to a known evidence ID.
+    severity: error
+  - id: E-08
+    rule: Entries not revalidated within max_claim_age_days are flagged stale.
+    severity: warning
+  - id: E-09
+    rule: Evidence of type observation or git may omit a path; all other types may not.
+    severity: error
+  - id: E-10
+    rule: An entry citing a line number should cite a symbol or explanation locating it.
+    severity: info
+    rationale: Line numbers drift; symbols survive refactoring.
+  - id: E-11
+    rule: Every entry with status verified carries at least one evidence item of strength behavioural or stronger.
+    severity: error
+    rationale: >
+      That a file, symbol or attribute exists shows the code is present, not that
+      the behaviour holds. This is the failure the process was built from: the
+      rate-limit attributes were in source right up until a merge removed them,
+      and no test asserted any of it. Existence-only support means the status is
+      implemented_unverified, which the vocabulary already provides.
+    establishes: The ledger claims an executed test or direct observation exists — NOT that it passed, or that it asserts what the explanation says.
+  - id: E-12
+    rule: No entry with a publishable status rests entirely on documentation or git evidence.
+    severity: error
+    rationale: >
+      Documentation is a claim to be verified, never evidence. A commit shows a
+      change was made, not that it survived — see E-11's rationale for what
+      happens next.
+
+# Evidence strength ladder, weakest first. An item may declare `strength:`
+# explicitly; otherwise the default for its type applies.
+#
+#   existence       a file, symbol or interface is present
+#                     default for: documentation, git, schema
+#   implementation  an active code path, or committed configuration
+#                     default for: implementation, configuration, infrastructure
+#   behavioural     an executed test asserts the behaviour
+#                     default for: test
+#   operational     the running system was directly observed
+#                     default for: observation
+#   deployed        production configuration or telemetry
+#   independent     external audit or certification
+#
+# Set `strength:` explicitly to record that a citation is WEAKER than its type
+# suggests — a dormant interface cited as `implementation` is `existence`. The
+# default cannot tell a live code path from a dead one; only the assessor can.
+
+# ---------------------------------------------------------------- TRUST WALL
+trust_wall_integrity:
+  - id: T-01
+    rule: claims.json parses and validates against trust-claim.schema.json.
+    severity: error
+  - id: T-02
+    rule: Every published claim references at least one evidence ID.
+    severity: error
+  - id: T-03
+    rule: Every referenced evidence ID resolves to a ledger entry.
+    severity: error
+  - id: T-04
+    rule: Every published claim's text matches its ledger public_wording exactly.
+    severity: error
+    rationale: Prevents public wording drifting from its evidence through hand-editing.
+  - id: T-05
+    rule: No published claim has status planned, unknown, deprecated or contradicted.
+    severity: error
+  - id: T-06
+    rule: No claim sourced from an entry with public_safe false is published.
+    severity: error
+  - id: T-07
+    rule: Public files contain no secret-shaped values, connection strings, keys or tokens.
+    severity: error
+  - id: T-08
+    rule: Public files contain no internal hostnames, resource names or private endpoints.
+    severity: error
+  - id: T-09
+    rule: Public files contain no restricted promotional terms.
+    severity: error
+  - id: T-10
+    rule: Public files do not expose internal repository paths.
+    severity: warning
+    rationale: Some references are harmless; security-relevant layout is not.
+  - id: T-11
+    rule: independently_audited is false unless an audit report is cited.
+    severity: error
+  - id: T-12
+    rule: certified is empty unless a certificate reference exists.
+    severity: error
+  - id: T-13
+    rule: A limitations page exists and is non-trivial.
+    severity: error
+    rationale: A trust package without disclosed limitations is not trustworthy.
+  - id: T-14
+    rule: Claims older than max_claim_age_days are flagged stale.
+    severity: warning
+
+# ------------------------------------------------------- REPOSITORY CONFORMANCE
+#
+# Structural checks against the codebase itself. Signals, not proofs — every rule
+# carries an `establishes:` line stating what it does NOT show.
+#
+# Write one when a property matters enough that its silent removal would be a
+# defect. A static check catches a known-bad SHAPE; only a test proves BEHAVIOUR.
+# Where you can write the test instead, write the test.
+#
+# Four kinds are available:
+#
+#   kind: text            (default)
+#     files:         globs, relative to repo root. No match → warning, never a pass.
+#     exclude:       repo-relative paths to skip.
+#     require:       regexes that must appear in at least one matched file.
+#     forbid:        regexes that must appear in none.
+#     when_present:  only apply to files matching this — the rule is conditional.
+#     unless_within: a forbid hit is tolerated if this matches within
+#                    context_lines (default 25) either side. Use for gated code.
+#     ignore_case:   apply re.I to forbid patterns.
+#     optional:      true → a missing target is silent rather than a warning.
+#
+#   kind: config_secrets
+#     Structural walk of JSON config for populated secret-shaped values.
+#     files / exclude / key_pattern / placeholder_pattern.
+#     Working tree only — CANNOT see git history.
+#
+#   kind: mock_binding
+#     A capability must not be described as active while wired to a mock.
+#     binding_file / binding_pattern / requires_file / public_mentions /
+#     public_disclaims / public_files.
+#
+#   kind: pii_coverage
+#     Scans source for field/property declarations and flags any whose name
+#     looks like PII but is absent from foundation.yaml's data classifications.
+#     files:                    globs of source to scan.
+#     capture:                  regex with ONE capturing group — the field name.
+#     pii_name_patterns:        regexes tested against each captured name.
+#     exclude_names:            literal names to ignore (e.g. a boolean flag
+#                                like HasMedicareCardOnFile that deliberately
+#                                replaced a raw field, and is itself the fix).
+#     foundation_path:          default foundation/foundation.yaml.
+#     foundation_section_anchor: default "\n  data:" — search starts here so a
+#                                name mentioned elsewhere in the Foundation
+#                                (e.g. a security control) doesn't count.
+#     A name match only. False positives happen; so do false negatives from a
+#     field named unlike its pattern. Treat every hit as "go look", not "this
+#     is a violation" — and when it genuinely isn't PII, exclude it by name
+#     rather than deleting the rule.
+#
+# Delete the examples below and write your own. They are shaped for a .NET web
+# API — the repository this process was first built on — and are here to show the
+# form, not because they apply to you.
+
+repository_conformance: []
+
+# --- Worked examples (.NET web API) -------------------------------------------
+#
+#  - id: R-01
+#    rule: Authentication and authorisation middleware are registered in the entry point.
+#    severity: error
+#    files: ["Program.cs"]
+#    require: ["UseAuthentication", "UseAuthorization"]
+#    message: authentication/authorisation middleware not registered
+#    establishes: The middleware is registered. NOT that every endpoint is correctly protected.
+#
+#  - id: R-02
+#    rule: CORS is not configured to allow any origin.
+#    severity: error
+#    files: ["Program.cs"]
+#    forbid: ["AllowAnyOrigin"]
+#    message: CORS allows any origin
+#    establishes: Absence of a wildcard in committed config. Deployed settings may differ.
+#
+#  - id: R-03
+#    kind: config_secrets
+#    rule: No populated secrets in tracked configuration files.
+#    severity: error
+#    files: ["appsettings*.json*"]
+#    exclude: ["appsettings.Development.json"]
+#    key_pattern: "(?i)(secret|apikey|api_key|password|connectionstring|primarykey)"
+#    placeholder_pattern: "(?i)(REPLACE|EXAMPLE|your-|placeholder)"
+#    establishes: Committed placeholders only. Does NOT scan git history.
+#    notes: A file removed from HEAD remains in history. This check cannot detect that.
+#
+#  - id: R-05
+#    rule: Identity is not derived from request headers in production code paths.
+#    severity: error
+#    files: ["Controllers/**/*.cs"]
+#    forbid: ['Headers\s*(\[|\.TryGetValue\()\s*"X-User-ID?"']
+#    unless_within: "IsDevelopment"
+#    ignore_case: true
+#    message: identity read from a request header without a development gate
+#    establishes: >
+#      Detects a specific regression pattern: a merge silently reintroducing
+#      header-based identity. This rule exists because no test caught it.
+#
+#  - id: R-06
+#    rule: Development-only authentication is environment-gated.
+#    severity: error
+#    files: ["Program.cs"]
+#    when_present: "DevAuthHandler"
+#    require: ["IsDevelopment"]
+#    message: development auth handler registered without an environment gate
+#
+#  - id: R-09
+#    kind: mock_binding
+#    rule: De-identification must not be described as active while bound to a mock.
+#    severity: error
+#    binding_file: Program.cs
+#    binding_pattern: "IDeidentificationService, MockDeidentificationService"
+#    requires_file: Services/MockDeidentificationService.cs
+#    public_mentions: "de-?identif|anonymis|anonymiz"
+#    public_disclaims: "(do not claim|does not claim|no de-?identification|not de-?identif|not active|is disabled|not claimed)"
+#    public_files: ["trust/*.md"]
+#
+#  - id: R-10
+#    kind: pii_coverage
+#    rule: A PII-shaped field must be named in the Foundation's data classifications.
+#    severity: warning
+#    files: ["Models/**/*.cs"]
+#    capture: 'public\s+[\w<>\?\[\],\s]+\s+(\w+)\s*\{\s*get;'
+#    pii_name_patterns:
+#      - "(?i)medicare"
+#      - "(?i)(^|_)dob(_|$)|date.?of.?birth"
+#      - "(?i)\\bssn\\b|tax.?file.?number|\\btfn\\b"
+#      - "(?i)passport"
+#      - "(?i)\\bemail\\b"
+#      - "(?i)phone|mobile"
+#      - "(?i)\\baddress\\b"
+#    exclude_names: ["HasMedicareCardOnFile", "HasNoMedicareDetails"]
+#    establishes: >
+#      The field name string appears somewhere in foundation.yaml's data section.
+#      NOT that the classification is accurate, that the field is protected, or
+#      that a name match is genuinely personal data rather than a false positive.
+
+# ------------------------------------------------------------------- SETTINGS
+settings:
+  max_claim_age_days: 90
+  min_limitations_words: 150
+
+  # Public files may not reference internal repository layout. Tune the
+  # directory names and extensions to your stack.
+  internal_path_pattern: "\\b(src|lib|app)/[A-Za-z0-9_]+\\.[a-z]{2,4}\\b"
+
+  # Wording nobody can verify. Publishing any of these makes the whole wall
+  # less believable, not more.
+  restricted_terms:
+    - enterprise-grade
+    - bank-grade
+    - military-grade
+    - fully secure
+    - completely secure
+    - completely private
+    - 100% secure
+    - unhackable
+    - production ready
+    - compliant with all
+    - fully compliant
+    - guaranteed
+
+  secret_patterns:
+    - name: connection_string
+      pattern: "(?i)(AccountEndpoint|AccountKey|Server\\s*=|Password\\s*=|User\\s+ID\\s*=|InstrumentationKey)"
+    - name: bearer_or_key
+      pattern: "(?i)\\b(sk-[A-Za-z0-9]{16,}|Bearer\\s+[A-Za-z0-9._-]{20,})"
+    - name: jwt
+      pattern: "eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\."
+    - name: private_key
+      pattern: "-----BEGIN [A-Z ]*PRIVATE KEY-----"
+    - name: assignment
+      pattern: "(?i)\\b(api[_-]?key|secret|password|client[_-]?secret)\\b\\s*[:=]\\s*[\"']?[A-Za-z0-9/+_-]{16,}"
+
+  # Hostnames and resource names that identify your infrastructure. Add your
+  # cloud's endpoint shapes and your internal naming prefixes.
+  internal_markers: []
+  #  - pattern: "(?i)[a-z0-9-]+\\.azurewebsites\\.net"
+  #    reason: Internal or environment-specific hostname
+  #  - pattern: "(?i)\\b(app-acme-|internal-)"
+  #    reason: Internal resource naming
+
+  public_globs:
+    - "trust/**/*.md"
+    - "trust/**/*.json"

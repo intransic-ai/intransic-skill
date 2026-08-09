@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "intransic/schemas/foundation.schema.json",
+  "title": "Intransic Foundation",
+  "description": "Canonical description of the system, its constraints, and what must remain true.",
+  "type": "object",
+  "required": ["foundation"],
+  "properties": {
+    "foundation": {
+      "type": "object",
+      "required": [
+        "version", "generated", "identity", "boundaries", "architecture", "domain",
+        "interfaces", "data", "identity_and_access", "security", "privacy",
+        "reliability", "observability", "engineering", "change_constraints",
+        "maturity", "evidence"
+      ],
+      "properties": {
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "generated": { "type": "string", "format": "date" },
+        "assessed_commit": { "type": "string" },
+        "assessed_branch": { "type": "string" },
+        "scope": { "type": "object" },
+
+        "identity": {
+          "type": "object",
+          "required": ["name", "purpose", "system_type", "lifecycle_stage", "primary_jobs"],
+          "properties": {
+            "name": { "type": "string" },
+            "purpose": { "type": "string", "minLength": 20 },
+            "system_type": { "type": "string" },
+            "lifecycle_stage": {
+              "enum": ["prototype", "pre-production", "production", "maintenance", "deprecated"]
+            },
+            "lifecycle_rationale": { "type": "string" },
+            "primary_jobs": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["id", "job", "status"],
+                "properties": {
+                  "id": { "type": "string" },
+                  "job": { "type": "string" },
+                  "status": { "$ref": "#/$defs/status" },
+                  "evidence": { "$ref": "#/$defs/evidenceRefs" }
+                }
+              }
+            },
+            "intended_consumers": { "type": "array", "items": { "type": "string" } },
+            "owner": { "type": "string" }
+          }
+        },
+
+        "boundaries": {
+          "type": "object",
+          "required": ["in_scope", "out_of_scope", "trust_boundaries"],
+          "properties": {
+            "in_scope": { "type": "array", "items": { "type": "string" } },
+            "out_of_scope": { "type": "array", "items": { "type": "string" } },
+            "trust_boundaries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["boundary", "control", "status"],
+                "properties": {
+                  "boundary": { "type": "string" },
+                  "control": { "type": "string" },
+                  "status": { "$ref": "#/$defs/status" },
+                  "evidence": { "$ref": "#/$defs/evidenceRefs" },
+                  "note": { "type": "string" }
+                }
+              }
+            },
+            "external_dependencies": { "type": "array" }
+          }
+        },
+
+        "architecture": { "type": "object", "required": ["style", "components"] },
+
+        "domain": {
+          "type": "object",
+          "required": ["core_entities", "invariants", "prohibited_states"],
+          "properties": {
+            "invariants": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["id", "rule", "status"],
+                "properties": {
+                  "id": { "type": "string" },
+                  "rule": { "type": "string", "minLength": 15 },
+                  "status": { "$ref": "#/$defs/status" },
+                  "evidence": { "$ref": "#/$defs/evidenceRefs" },
+                  "note": { "type": "string" }
+                }
+              }
+            },
+            "prohibited_states": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+          }
+        },
+
+        "interfaces": { "type": "object" },
+
+        "data": {
+          "type": "object",
+          "required": ["classifications", "stores"],
+          "properties": {
+            "classifications": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["class", "sensitivity"],
+                "properties": {
+                  "class": { "type": "string" },
+                  "sensitivity": { "enum": ["low", "medium", "high"] },
+                  "examples": { "type": "array", "items": { "type": "string" } },
+                  "fields": {
+                    "type": "array",
+                    "description": "The concrete fields carrying this class of data, each traced to a file. A field absent from every classification's `fields` list is exactly what a PII-coverage check (R-* kind: pii_coverage) flags as unclassified.",
+                    "items": {
+                      "type": "object",
+                      "required": ["path", "symbol"],
+                      "properties": {
+                        "path": { "type": "string" },
+                        "symbol": { "type": "string" },
+                        "note": { "type": "string" }
+                      }
+                    }
+                  },
+                  "evidence": { "$ref": "#/$defs/evidenceRefs" },
+                  "note": { "type": "string" }
+                }
+              }
+            },
+            "stores": { "type": "array" }
+          }
+        },
+
+        "identity_and_access": { "type": "object", "required": ["authentication", "authorisation"] },
+        "security": { "type": "object", "required": ["controls", "threat_assumptions", "known_gaps"] },
+
+        "privacy": {
+          "type": "object",
+          "required": ["personal_data", "sensitive_data", "known_gaps"],
+          "properties": {
+            "personal_data": { "type": "array", "items": { "type": "string" } },
+            "sensitive_data": { "type": "array", "items": { "type": "string" } },
+            "processors": {
+              "type": "array",
+              "description": "Third parties that receive personal or sensitive data. Every material outbound data flow belongs here, not only what the architecture section calls an 'integration' — a payment processor and a hosting provider both go here even though only one is usually thought of as an integration.",
+              "items": {
+                "type": "object",
+                "required": ["name", "category", "data_shared", "basis", "evidence"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "category": {
+                    "enum": [
+                      "cloud_infrastructure", "payment", "llm_ai", "identity_auth",
+                      "analytics", "communications", "storage", "other"
+                    ]
+                  },
+                  "data_shared": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": { "type": "string" },
+                    "description": "What actually crosses the boundary, in the same vocabulary as data.classifications — not a description of the integration's purpose."
+                  },
+                  "purpose": { "type": "string" },
+                  "basis": {
+                    "type": "string",
+                    "description": "Why this sharing is appropriate: contract, consent, legitimate interest, legal obligation. State it; do not assume it is self-evident."
+                  },
+                  "jurisdiction": { "type": "string" },
+                  "sub_processors": { "type": "array", "items": { "type": "string" } },
+                  "status": { "$ref": "#/$defs/status" },
+                  "evidence": { "$ref": "#/$defs/evidenceRefs" },
+                  "note": { "type": "string" }
+                }
+              }
+            },
+            "known_gaps": { "type": "array" }
+          }
+        },
+        "reliability": { "type": "object" },
+        "observability": { "type": "object" },
+        "engineering": { "type": "object", "required": ["languages", "frameworks", "conventions"] },
+
+        "change_constraints": {
+          "type": "object",
+          "required": ["must_remain_true", "changes_requiring_review", "prohibited_changes"],
+          "properties": {
+            "must_remain_true": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+            "changes_requiring_review": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+            "prohibited_changes": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+          }
+        },
+
+        "maturity": {
+          "type": "object",
+          "description": "Every ledger ID classified exactly once.",
+          "properties": {
+            "verified": { "$ref": "#/$defs/evidenceRefs" },
+            "partial": { "$ref": "#/$defs/evidenceRefs" },
+            "implemented_unverified": { "$ref": "#/$defs/evidenceRefs" },
+            "planned": { "$ref": "#/$defs/evidenceRefs" },
+            "deprecated": { "$ref": "#/$defs/evidenceRefs" },
+            "unknown": { "$ref": "#/$defs/evidenceRefs" },
+            "contradicted": { "$ref": "#/$defs/evidenceRefs" }
+          }
+        },
+
+        "evidence": {
+          "type": "object",
+          "required": ["ledger", "sources"],
+          "properties": {
+            "ledger": { "type": "string" },
+            "sources": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+            "conflicts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "summary", "resolution"],
+                "properties": {
+                  "id": { "type": "string" },
+                  "summary": { "type": "string" },
+                  "resolution": { "type": "string" },
+                  "evidence": { "$ref": "#/$defs/evidenceRefs" }
+                }
+              }
+            },
+            "unresolved_questions": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "status": {
+      "enum": ["verified", "implemented_unverified", "partial", "planned", "deprecated", "contradicted", "unknown"]
+    },
+    "evidenceRefs": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^(ARCH|AUTH|SEC|PRIV|DATA|API|REL|OBS|TEST|OPS|GOV|INT)-\\d{3}$" }
+    }
+  }
+}

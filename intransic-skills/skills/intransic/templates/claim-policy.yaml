@@ -1,0 +1,135 @@
+# Claim Policy — what evidence is required before a claim may hold a status
+version: 1
+last_updated: 2026-07-25
+
+principle: >
+  A capability is IMPLEMENTED only when the operational path exists. An interface, a mock,
+  a design document, a commented-out block, a roadmap entry, a partially-wired module or a
+  dormant service is not sufficient. This repository contains a concrete example: a
+  documented "de-identification" capability whose interface is bound to an implementation
+  that returns its input unchanged (PRIV-002).
+
+# ----------------------------------------------------- EVIDENCE REQUIREMENTS
+status_requirements:
+  verified:
+    requires_all:
+      - A working implementation path reachable at runtime.
+      - >-
+        At least one of the following: a currently-passing automated test, OR a direct
+        observation of the running system.
+    notes: >
+      "Currently passing" is literal - the test must have been executed, not merely found.
+      Where a suite carries standing failures, the presence of a test file proves nothing
+      at all.
+  implemented_unverified:
+    requires_all:
+      - A working implementation path reachable at runtime.
+    forbids:
+      - Presenting it as verified or tested.
+  partial:
+    requires_all:
+      - A working implementation for some paths or conditions.
+      - An explicit statement of where it does not apply.
+    example: >
+      SEC-001 - a global per-IP limit covers the whole API, but the tighter LLM policy is
+      not applied to every AI endpoint.
+  planned:
+    requires_all:
+      - Design intent evidenced in code, configuration or a decision record.
+    forbids:
+      - Any description as an active capability, publicly or in the Foundation.
+  deprecated:
+    requires_all:
+      - Still present, superseded, retained for compatibility.
+  contradicted:
+    requires_all:
+      - Evidence that positively disproves a documented or assumed claim.
+    consequence: Never publishable. Recorded in the contradiction register.
+  unknown:
+    meaning: The repository cannot support a conclusion either way.
+    forbids:
+      - Treating absence of evidence as evidence of absence, in either direction.
+
+# ------------------------------------------------------------- TEST EVIDENCE
+test_evidence_tiers:
+  - tier: unit_tested
+    establishes: A unit behaves as intended in isolation.
+  - tier: integration_tested
+    establishes: Components interact as intended in a test environment.
+  - tier: end_to_end_tested
+    establishes: A user-visible path works in a test environment.
+  - tier: manually_verified
+    establishes: A human observed the behaviour once.
+  - tier: production_observed
+    establishes: The behaviour occurs in production.
+rule: >
+  These tiers must never be conflated. A passing test is evidence of intended and exercised
+  behaviour; it is NOT evidence of production operation. Live observation against a
+  development environment is NOT production_observed.
+
+# --------------------------------------------------------- DOMAIN-SPECIFIC
+security_claims:
+  rule: >
+    A security control requires more than a framework default. Look for the actual
+    configuration and its usage - a package reference or a registered service is not a
+    control until it is applied to the path in question.
+  requires:
+    - The control is configured (not merely available).
+    - The control is applied to the surface being claimed.
+    - Any environment gating is verified.
+  forbidden_inferences:
+    - Inferring protection from the presence of a middleware package.
+    - Inferring endpoint protection from a class-level attribute without checking for
+      [AllowAnonymous] overrides.
+    - Inferring current state from commit history. A later change may have reverted it -
+      this occurred here (SEC-009); publishing from history would have produced a false claim.
+
+privacy_claims:
+  rule: A privacy claim must account for the whole data lifecycle, not one stage.
+  must_consider: [collection, transmission, storage, access, retention, deletion, logs, telemetry, third_party_processors]
+  notes: >
+    Logs and telemetry are the most commonly overlooked. A system may protect data in its
+    database and still emit it to a monitoring platform. OBS-002 is 'unknown' here for
+    exactly that reason.
+
+compliance_claims:
+  rule: Never infer legal or standards compliance from good engineering practice.
+  distinguish:
+    - aligned_with_a_control
+    - partially_implements_a_control
+    - internally_assessed
+    - independently_audited
+    - certified
+  current_position: >
+    This system reaches at most 'internally assessed'. No independent audit or
+    certification exists, and none may be claimed.
+
+# ------------------------------------------------------------------ CONFIDENCE
+confidence_requirements:
+  high: Direct implementation evidence and at least one corroborating source agree.
+  medium: Evidence is credible but incomplete, or from a single source.
+  low: Primarily inferred from indirect signals.
+  unknown: The repository cannot support a conclusion.
+
+# ------------------------------------------------------------- CONFIGURATION
+configuration_caveat:
+  rule: >
+    Committed configuration establishes INTENT, never deployed state. Nearly every hosting
+    platform lets environment settings override committed files at runtime, and those
+    settings are not repository-inspectable. Record here which mechanism does that for this
+    system.
+  consequence: >
+    A claim resting solely on committed configuration is capped at 'partial' until the
+    effective deployed configuration is exported and diffed against it.
+
+# ------------------------------------------------------------------ LIFECYCLE
+downgrade_rule: >
+  On revalidation, a claim whose supporting evidence has weakened is downgraded or removed.
+  Claims are never carried forward on the strength of an earlier verification. Evidence IDs
+  are preserved across downgrades so history remains traceable.
+
+escalation:
+  - trigger: A claim moves to 'contradicted'
+    action: Withhold from publication immediately; record in the contradiction register.
+  - trigger: A contradicted claim describes an active security or privacy exposure
+    action: Escalate to the system owner as a defect, not a documentation issue.
