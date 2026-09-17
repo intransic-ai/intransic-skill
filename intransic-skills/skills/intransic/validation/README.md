@@ -181,6 +181,38 @@ only some read as "integrations" in the architectural sense.
 
 ---
 
+## Infrastructure the Foundation never mentions
+
+Every other rule here works by falsification: a claim is made, and evidence
+either carries it or contradicts it. That leaves one thing structurally
+invisible. A Foundation cannot contradict a claim nobody made, so a network
+posture that was never written down passes every check by never being asserted.
+Silence is not a status in the vocabulary, and it is the state most security
+findings actually live in.
+
+`infra_posture` inverts the direction for that case. It reads a captured
+infrastructure snapshot — the committed output of `az`, `gcloud`, `kubectl`,
+`terraform show -json` or equivalent — and for each posture found in it, asks
+whether the Foundation's `boundaries` or `security` sections mention it at all.
+An undeclared posture becomes a finding. A declared one does not, whatever the
+Foundation says about it: "we accept this until Phase 2" is an account, and
+accounting for a posture is all this rule asks for.
+
+It reads a snapshot rather than calling a cloud CLI on purpose. A validator that
+shells out needs credentials, a network and a particular cloud, and stops being
+reproducible — the same run against the same commit could disagree with itself.
+The snapshot is evidence: captured once, committed, reviewable in a diff, and
+subject to the same staleness questions as any other evidence.
+
+What a finding establishes is narrow. The snapshot contains something; the
+Foundation does not mention it. Not that the posture is wrong — a database open
+to a cloud's whole service range can be a considered decision — and not that a
+mentioned posture is adequately controlled. It says nobody wrote it down.
+
+Refresh the snapshot on the same cadence as the Foundation. A stale one reports
+the posture of a system that no longer exists, which is worse than no rule at
+all, because it reads as a pass.
+
 ## A rule whose target is missing is not a pass
 
 If a rule's `files:` globs match nothing, the validator emits a **warning saying the check was skipped**, not silence. A renamed entry point should not quietly turn a security check into a no-op.
@@ -188,7 +220,8 @@ If a rule's `files:` globs match nothing, the validator emits a **warning saying
 ## Adding a rule
 
 1. Add it to `validation-rules.yaml` with an ID, severity, and an explicit `establishes:` statement saying what it does *not* prove.
-2. Pick a `kind:` — `text`, `config_secrets`, `mock_binding` or `pii_coverage`. Most rules are `text`.
+2. Pick a `kind:` — `text`, `config_secrets`, `mock_binding`, `pii_coverage` or
+   `infra_posture`. Most rules are `text`.
 3. Prefer warnings for anything needing human judgement — a noisy error trains people to ignore the tool.
 
 You should not need to edit Python to add a rule. If you do, the kind you need is probably worth adding to the skill rather than to one repository.

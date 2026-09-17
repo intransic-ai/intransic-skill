@@ -6,7 +6,21 @@ The version in `.claude-plugin/marketplace.json` and
 `intransic-skills/.claude-plugin/plugin.json` must match the most recent
 released entry below. A release is a git tag of the form `v<version>`.
 
-## [Unreleased]
+## [0.2.2] — 2026-09-18
+
+### Added
+
+- **`infra_posture` conformance kind.** Reads a committed infrastructure
+  snapshot and flags any posture the Foundation's `boundaries` or `security`
+  sections never mention — a database reachable over the public internet, a
+  firewall rule admitting a whole cloud, TLS below 1.2, an application
+  authenticating as a server admin. Every other rule works by falsifying a
+  claim, which leaves undeclared posture structurally invisible: a Foundation
+  cannot contradict a claim nobody made. Declaring a posture satisfies the rule
+  even if the declaration accepts it — accounting for it is the bar. Reads a
+  snapshot rather than shelling out to a cloud CLI, so validation stays
+  reproducible and cloud-agnostic. Documented in `validation/README.md`, with a
+  worked four-posture example in `templates/validation-rules.yaml`.
 
 ## [0.2.1] — 2026-08-09
 

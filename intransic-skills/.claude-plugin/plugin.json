@@ -1,7 +1,7 @@
 {
   "name": "intransic",
   "displayName": "Intransic",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Build or maintain an evidence-backed Foundation and Trust Wall for a repository — a canonical description of what the system actually is, an evidence ledger where every claim traces to a file, test or observation, a restrained public trust package generated from that ledger, and validators that fail when a claim outruns its evidence.",
   "author": {
     "name": "Intransic Data Pty Ltd",

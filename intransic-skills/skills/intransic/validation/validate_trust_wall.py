@@ -344,10 +344,99 @@ def _check_pii_coverage(rep: Report, rule: dict, files: list[Path]) -> None:
         rep.add(rid, sev, f"{lead_in}: '{name}'", ", ".join(locations))
 
 
+def _foundation_sections(text: str, anchors: list[str], rep, rid: str, rel: str) -> str:
+    """Concatenate the named top-level Foundation sections.
+
+    A section runs from its anchor to the next key at the same indent. Searching
+    only these sections is what makes the check meaningful: a posture named in a
+    changelog line or an unrelated note is not a declaration that someone owns it.
+    """
+    out = []
+    for anchor in anchors:
+        idx = text.find(anchor)
+        if idx == -1:
+            rep.warn(rid, f"anchor '{anchor.strip()}' not found in {rel} - "
+                          f"that section cannot be searched, which will under-report gaps")
+            continue
+        rest = text[idx + len(anchor):]
+        nxt = re.search(r"\n  [A-Za-z_]+:", rest)
+        out.append(rest[:nxt.start()] if nxt else rest)
+    return "\n".join(out)
+
+
+def _check_infra_posture(rep: Report, rule: dict, files: list[Path]) -> None:
+    """Flag an infrastructure posture the Foundation never accounts for.
+
+    Reads a captured infrastructure snapshot - the output of `az`, `gcloud`,
+    `kubectl`, `terraform show -json` or equivalent, committed as evidence - and
+    for each posture whose `match` appears in it, checks whether any of the
+    posture's `declared_terms` appears in the Foundation's boundaries or security
+    sections.
+
+    Deliberately reads a snapshot rather than calling a cloud CLI. A validator
+    that shells out to `az` needs credentials, a network, and a particular cloud,
+    and stops being reproducible - the same run on the same commit could disagree
+    with itself. The snapshot is the evidence, captured once and reviewable in a
+    diff, which is how every other claim in this process is supported.
+
+    What a finding establishes: the snapshot contains a posture, and the
+    Foundation's boundaries and security sections do not mention it. NOT that the
+    posture is wrong - a database open to a cloud's whole service range may be a
+    considered decision - and NOT that a posture which IS mentioned is adequately
+    controlled. It says nobody wrote it down. Signal, not proof.
+
+    The intended failure it catches is silence: a Foundation cannot contradict a
+    claim about the network that nobody ever made, so an unclaimed posture passes
+    every other rule in this process by never being asserted at all.
+    """
+    rid, sev = rule["id"], rule.get("severity", "warning")
+    postures = rule.get("postures") or []
+    if not postures:
+        rep.warn(rid, "no postures declared - check skipped")
+        return
+
+    foundation_rel = rule.get("foundation_path", "foundation/foundation.yaml")
+    foundation_path = REPO_ROOT / foundation_rel
+    if not foundation_path.exists():
+        rep.warn(rid, f"{foundation_rel} not found - check skipped")
+        return
+    foundation_text = foundation_path.read_text(encoding="utf-8", errors="replace")
+    anchors = rule.get("foundation_section_anchors") or ["\n  boundaries:", "\n  security:"]
+    section_text = _foundation_sections(foundation_text, anchors, rep, rid, foundation_rel)
+
+    snapshots = {p: p.read_text(encoding="utf-8", errors="replace") for p in files}
+
+    for posture in postures:
+        pid = posture.get("id") or posture.get("name", "<unnamed>")
+        try:
+            match = re.compile(posture["match"], re.IGNORECASE)
+        except (KeyError, re.error) as exc:
+            rep.warn(rid, f"posture '{pid}' has no usable `match` ({exc}) - not executed")
+            continue
+
+        found_in = [p.relative_to(REPO_ROOT).as_posix()
+                    for p, text in snapshots.items() if match.search(text)]
+        if not found_in:
+            continue
+
+        rep.checked += 1
+        terms = [re.compile(t, re.IGNORECASE) for t in (posture.get("declared_terms") or [pid])]
+        if any(t.search(section_text) for t in terms):
+            continue
+
+        why = posture.get("why", "")
+        rep.add(rid, posture.get("severity", sev),
+                f"{posture.get('name', pid)} is present in infrastructure but the Foundation's "
+                f"boundaries and security sections do not mention it"
+                + (f" - {why}" if why else ""),
+                ", ".join(found_in))
+
+
 CHECK_KINDS = {
     "text": _check_text,
     "config_secrets": _check_config_secrets,
     "pii_coverage": _check_pii_coverage,
+    "infra_posture": _check_infra_posture,
 }
 
 

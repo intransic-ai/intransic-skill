@@ -238,6 +238,21 @@ trust_wall_integrity:
 #     foundation_section_anchor: default "\n  data:" — search starts here so a
 #                                name mentioned elsewhere in the Foundation
 #                                (e.g. a security control) doesn't count.
+#
+#   kind: infra_posture
+#     Reads a captured infrastructure snapshot (the committed output of `az`,
+#     `gcloud`, `kubectl`, `terraform show -json` or equivalent) and flags any
+#     posture present in it that the Foundation's boundaries and security
+#     sections never mention. Catches the failure no other rule can: a Foundation
+#     cannot contradict a claim nobody made, so an undeclared network posture
+#     passes everything else by never being asserted.
+#     files:                     globs of the snapshot(s) to read.
+#     postures:                  list of {id, name, match, declared_terms, why,
+#                                severity}. `match` is a regex over the snapshot;
+#                                `declared_terms` are regexes that count as the
+#                                Foundation having accounted for it (default: id).
+#     foundation_path:           default foundation/foundation.yaml.
+#     foundation_section_anchors: default ["\n  boundaries:", "\n  security:"].
 #     A name match only. False positives happen; so do false negatives from a
 #     field named unlike its pattern. Treat every hit as "go look", not "this
 #     is a violation" — and when it genuinely isn't PII, exclude it by name
@@ -323,6 +338,34 @@ repository_conformance: []
 #      - "(?i)\\bemail\\b"
 #      - "(?i)phone|mobile"
 #      - "(?i)\\baddress\\b"
+#
+#  - id: R-11
+#    kind: infra_posture
+#    rule: An infrastructure posture must be accounted for in the Foundation.
+#    severity: warning
+#    files: ["foundation/evidence/infra-snapshot.json"]
+#    postures:
+#      - id: db_public_network_access
+#        name: Database reachable over the public internet
+#        match: '"publicNetworkAccess"\\s*:\\s*"Enabled"'
+#        declared_terms: ["public network access", "publicNetworkAccess", "private link", "private endpoint"]
+#        why: the control that would make this safe is private networking, so if it
+#             is deliberate the Foundation should say why
+#      - id: firewall_all_cloud_services
+#        name: Firewall rule admitting an entire cloud
+#        match: '"(startIpAddress|start_ip)"\\s*:\\s*"0\\.0\\.0\\.0"'
+#        declared_terms: ["AllowAllAzureServices", "0\\.0\\.0\\.0", "all Azure services"]
+#        why: reads as "our resources" and means any resource in any tenant
+#        severity: error
+#      - id: tls_below_1_2
+#        name: TLS minimum below 1.2
+#        match: '"ssl_min_protocol_version"\\s*:\\s*"TLSv1(\\.[01])?"'
+#        declared_terms: ["TLS", "transport security"]
+#      - id: server_admin_as_app_identity
+#        name: Application authenticating as the server admin account
+#        match: '"(Username|user)"\\s*:\\s*"[a-z]*(admin|root|sa)[a-z]*"'
+#        declared_terms: ["least privilege", "application role", "admin account"]
+#        why: least privilege is not modelled elsewhere, so nothing else will ask
 #    exclude_names: ["HasMedicareCardOnFile", "HasNoMedicareDetails"]
 #    establishes: >
 #      The field name string appears somewhere in foundation.yaml's data section.

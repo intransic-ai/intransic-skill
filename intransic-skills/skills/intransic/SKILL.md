@@ -86,6 +86,17 @@ registers every third party receiving personal or sensitive data — cloud
 hosting and the LLM provider belong here as much as anything that reads as an
 "integration" — with `F-11` requiring each entry complete and evidenced.
 
+## Infrastructure is evidence, and its silences are findings
+
+The authority order puts configuration and infrastructure above documentation,
+but nothing collects them on its own. The `infra_posture` conformance kind (see
+`validation/README.md`) reads a committed infrastructure snapshot and flags any
+posture — a database open to the public internet, a firewall rule admitting an
+entire cloud, an application authenticating as a server admin — that the
+Foundation's `boundaries` or `security` sections never mention. It exists
+because every other rule falsifies claims, and the most common security failure
+is not a false claim but no claim at all.
+
 ---
 
 ## Which job is this?
