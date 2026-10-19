@@ -49,6 +49,11 @@
         "line": { "type": "integer", "minimum": 1 },
         "key": { "type": "string" },
         "test": { "type": "string" },
+        "observed_on": {
+          "type": "string",
+          "format": "date",
+          "description": "When this item was last observed — distinct from the entry's last_validated. Operational and deployed evidence is judged by this date against its own, shorter freshness window (E-13), and a release requires it to be current. Re-date it only when the observation was actually repeated."
+        },
         "explanation": { "type": "string", "minLength": 10 }
       },
       "allOf": [
@@ -56,6 +61,35 @@
           "comment": "Non-git, non-observation evidence must carry a resolvable path.",
           "if": { "properties": { "type": { "enum": ["implementation", "configuration", "schema", "documentation", "infrastructure"] } } },
           "then": { "required": ["path"], "properties": { "path": { "type": "string", "minLength": 1 } } }
+        }
+      ]
+    },
+    "claimKind": {
+      "enum": ["evidenced", "configured", "commitment"],
+      "description": "evidenced: a fact the ledger records. configured: behaviour set in code or config — counts as evidenced only when the ledger proves the behaviour (behavioural evidence or stronger). commitment: a promise or decision, not a fact — never a published claim, at most a labelled statement from the team. Omit for evidenced."
+    },
+    "provenance": {
+      "type": "object",
+      "description": "Who or what produced this entry's current status and wording. A status a model assigned is not interpretable without the prompt that produced it (E-14).",
+      "required": ["produced_by"],
+      "additionalProperties": false,
+      "properties": {
+        "produced_by": { "enum": ["prompt", "human"] },
+        "skill_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "description": "Version of the Intransic skill the prompt shipped with." },
+        "prompt_file": { "type": "string", "pattern": "^[A-Za-z0-9._-]+\\.md$", "description": "Prompt file name within intransic/prompts/, e.g. release-validation.md." },
+        "prompt_version": { "type": "string", "minLength": 1, "description": "Declared by a human, for humans. Readable — and can be forgotten." },
+        "prompt_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Derived from the prompt text, LF line endings. Cannot be forgotten: an unregistered fingerprint is a prompt that changed without anyone saying so." },
+        "model": { "type": "string", "description": "The model that ran the prompt, as precisely as known." },
+        "author": { "type": "string", "description": "For produced_by human: the person or role who wrote it." },
+        "produced_on": { "type": "string", "format": "date" },
+        "subject_commit": { "type": "string", "description": "Commit the status was assessed against, where it differs from meta.assessed_commit." },
+        "subject_dirty": { "type": "boolean", "description": "True if assessed against an uncommitted working tree, which is attributable to no revision." }
+      },
+      "allOf": [
+        {
+          "comment": "E-14. A prompt-produced status carries the full prompt identity.",
+          "if": { "required": ["produced_by"], "properties": { "produced_by": { "const": "prompt" } } },
+          "then": { "required": ["skill_version", "prompt_file", "prompt_version", "prompt_sha256"] }
         }
       ]
     },
@@ -69,6 +103,7 @@
           "pattern": "^(ARCH|AUTH|SEC|PRIV|DATA|API|REL|OBS|TEST|OPS|GOV|INT)-\\d{3}$"
         },
         "category": { "type": "string" },
+        "claim_kind": { "$ref": "#/$defs/claimKind" },
         "claim": { "type": "string", "minLength": 10 },
         "status": { "$ref": "#/$defs/status" },
         "confidence": { "$ref": "#/$defs/confidence" },
@@ -89,7 +124,8 @@
         "publication_deferred_until": { "type": "string" },
         "internal_notes": { "type": ["string", "null"] },
         "owner": { "type": "string" },
-        "last_validated": { "type": "string", "format": "date" }
+        "last_validated": { "type": "string", "format": "date" },
+        "provenance": { "$ref": "#/$defs/provenance" }
       },
       "allOf": [
         {
@@ -151,6 +187,28 @@
           "comment": "A contradicted claim must never be publishable.",
           "if": { "properties": { "status": { "const": "contradicted" } } },
           "then": { "properties": { "public_safe": { "const": false } } }
+        },
+        {
+          "comment": "E-15. A commitment is a promise or decision, not a fact. It never holds a status asserting implementation, and it names who on the team owns it.",
+          "if": { "required": ["claim_kind"], "properties": { "claim_kind": { "const": "commitment" } } },
+          "then": {
+            "required": ["owner"],
+            "properties": {
+              "status": { "not": { "enum": ["verified", "implemented_unverified", "partial"] } },
+              "owner": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        {
+          "comment": "E-15. A public commitment was written by a person. A drafted promise is generated text asserting something no evidence supports.",
+          "if": {
+            "required": ["claim_kind", "public_safe"],
+            "properties": { "claim_kind": { "const": "commitment" }, "public_safe": { "const": true } }
+          },
+          "then": {
+            "required": ["provenance"],
+            "properties": { "provenance": { "properties": { "produced_by": { "const": "human" } } } }
+          }
         }
       ]
     }

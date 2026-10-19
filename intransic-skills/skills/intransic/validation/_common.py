@@ -110,6 +110,92 @@ def meets_strength(item: dict, minimum: str = VERIFIED_MIN_STRENGTH) -> bool:
     return strength_rank(evidence_strength(item)) >= strength_rank(minimum)
 
 
+# ------------------------------------------------------------ evidence freshness
+#
+# Evidence does not decay at one rate. An executed test describes the code at
+# a commit and stays true of that code; an observation of the running system,
+# or of deployed configuration, describes a moment — and the next deploy can
+# change it without touching a line the ledger cites. A deployed setting seen
+# three releases ago is not evidence about this one.
+#
+# Windows here are defaults. A repository overrides them in validation-rules.yaml
+# under settings.freshness_days_by_strength; any strength not named in either
+# place falls back to settings.max_claim_age_days.
+DEFAULT_FRESHNESS_DAYS = {
+    "operational": 30,
+    "deployed": 30,
+}
+
+# A release re-observes these, or the claims they support are downgraded.
+REOBSERVE_STRENGTHS = ("operational", "deployed")
+
+
+def freshness_windows(settings: dict) -> dict[str, int]:
+    """Freshness window in days for every strength on the ladder."""
+    fallback = int(settings.get("max_claim_age_days", 90))
+    configured = settings.get("freshness_days_by_strength") or {}
+    out = {}
+    for name in EVIDENCE_STRENGTHS:
+        value = configured.get(name, DEFAULT_FRESHNESS_DAYS.get(name, fallback))
+        out[name] = int(value)
+    return out
+
+
+def has_own_window(name: str, settings: dict) -> bool:
+    """True if a strength's window is set explicitly, not the global fallback."""
+    configured = settings.get("freshness_days_by_strength") or {}
+    return name in configured or name in DEFAULT_FRESHNESS_DAYS
+
+
+# ------------------------------------------------------------------- claim kinds
+#
+# Not every question a reader asks is a question about evidence.
+#
+#   evidenced    a fact the ledger records
+#   configured   behaviour set in code or config — evidenced only when the
+#                ledger proves the behaviour, which means behavioural evidence
+#                or stronger. A setting in a file is intent, not behaviour.
+#   commitment   a promise or a decision. Not a fact, so never a claim: the
+#                most it can be is a statement from the team, labelled as one.
+CLAIM_KINDS = ("evidenced", "configured", "commitment")
+
+
+def claim_kind(entry: dict) -> str:
+    return entry.get("claim_kind") or "evidenced"
+
+
+def proves_behaviour(entry: dict) -> bool:
+    """The ledger carries behavioural evidence or stronger for this entry."""
+    return any(meets_strength(ev) for ev in entry.get("evidence") or [])
+
+
+# ------------------------------------------------------------- prompt identity
+#
+# A status a model assigned is not interpretable without the question it was
+# asked: one added option in a judge prompt has been measured silently moving a
+# verdict it was never aimed at. So a prompt-produced entry records two
+# identifiers doing different jobs — prompt_version, declared by a human and
+# readable but forgettable, and prompt_sha256, derived from the text and not.
+#
+# The registry of known fingerprints lives in validation/, deliberately apart
+# from the prompts it fingerprints, so it can never sweep itself into a hash.
+DEFAULT_PROMPTS_DIR = "intransic/prompts"
+DEFAULT_PROMPT_REGISTRY = "intransic/validation/prompt-registry.yaml"
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def prompt_sha256(path: Path) -> str:
+    """SHA-256 of a prompt file's text, with line endings normalised to LF.
+
+    Normalising means a CRLF checkout fingerprints the same as the shipped file.
+    Everything else counts: a prompt is read whole, so there is no part of the
+    file — comment or otherwise — that cannot reach the model.
+    """
+    import hashlib
+    data = path.read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()
+
+
 def _die_missing(module: str) -> "None":
     sys.stderr.write(
         f"\nERROR: required Python package '{module}' is not installed.\n"
@@ -198,6 +284,27 @@ def load_json(rel_path: str) -> dict:
 
 def load_rules() -> dict:
     return load_yaml("intransic/validation/validation-rules.yaml")
+
+
+def prompt_paths(rules: dict) -> tuple[Path, Path]:
+    """(installed prompts directory, prompt registry) for this repository."""
+    paths = rules.get("paths") or {}
+    return (REPO_ROOT / paths.get("prompts", DEFAULT_PROMPTS_DIR),
+            REPO_ROOT / paths.get("prompt_registry", DEFAULT_PROMPT_REGISTRY))
+
+
+def load_prompt_registry(path: Path) -> dict | None:
+    """Registry as {"skill_version": str, "by_sha": {sha256: record}}, or None."""
+    if not path.exists():
+        return None
+    with path.open(encoding="utf-8") as fh:
+        doc = yaml.safe_load(fh) or {}
+    by_sha = {}
+    for rec in doc.get("prompts") or []:
+        sha = str(rec.get("sha256", "")).lower()
+        if sha:
+            by_sha[sha] = rec
+    return {"skill_version": str(doc.get("skill_version", "")), "by_sha": by_sha}
 
 
 def ledger_entries() -> list[dict]:

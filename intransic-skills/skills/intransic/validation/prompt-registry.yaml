@@ -1,0 +1,40 @@
+# Prompt registry — every Intransic prompt text that has shipped, by fingerprint.
+#
+# Read by validate_evidence.py (E-14) and prompt_identity.py. A ledger entry
+# produced by a prompt records prompt_file, prompt_version and prompt_sha256; the
+# fingerprint must be registered here, under that file and version.
+#
+#   version         declared by a human. Bump it whenever the text changes.
+#   sha256          derived from the text, LF line endings. Recomputed, never typed.
+#   skill_versions  skill releases that shipped this exact text.
+#
+# Kept in validation/, apart from the prompts it fingerprints, so it can never be
+# swept into a hash of its own.
+#
+# Never delete an entry: a ledger may cite it. Prompts from before 0.3.0 are not
+# registered. Entries they produced carry no fingerprint, and inventing one for a
+# text nobody recorded would be the dishonesty this exists to prevent.
+#
+# If you edit an installed prompt, add your own entry below with a version of
+# your own (e.g. "0.3.0+acme.1"). Until you do, everything it produces is
+# unattributable, and E-14 says so.
+
+skill_version: "0.3.0"
+
+prompts:
+  - file: change-review.md
+    version: "0.3.0"
+    sha256: 17588ec4f4062d58164896dd6ecc4126f9c0e46c296f2a75f2432ace40a06e70
+    skill_versions: ["0.3.0"]
+  - file: release-validation.md
+    version: "0.3.0"
+    sha256: 114a4817101f7bc72ff5758454a618256c23952e23247e50d5b4267e613205e1
+    skill_versions: ["0.3.0"]
+  - file: repository-review.md
+    version: "0.3.0"
+    sha256: 76c3f8e8fc7f3374c582003e7cfdc0eda3c691e7ebb64a0ef357c81f4cb3fd86
+    skill_versions: ["0.3.0"]
+  - file: trust-wall-refresh.md
+    version: "0.3.0"
+    sha256: 441562d76fe84f38858bd8b5b746c856b929eda176274de2ad40118bf8fcfbad
+    skill_versions: ["0.3.0"]

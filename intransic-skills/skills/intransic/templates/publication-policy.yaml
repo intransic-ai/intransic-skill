@@ -35,6 +35,22 @@ must_never_publish:
     rule: A compliance, certification or audit claim without a citable report or certificate.
   - id: P-10
     rule: Restricted promotional terms (see validation-rules.yaml settings.restricted_terms).
+  - id: P-11
+    rule: A commitment presented as a verified claim.
+    enforced_by: [E-15, T-15, T-16]
+    rationale: >
+      Buyer questions come in three kinds. Evidenced: a fact the ledger records.
+      Configured: behaviour set in code or config, evidenced only if the ledger proves
+      the behaviour. Commitment: a promise or decision, such as written data-handling
+      terms, a release to pin to, or keeping a product out of scope. A commitment is
+      not a fact, and no evidence can make it one. Presenting it beside verified claims,
+      with a status or evidence identifiers, tells the reader it was checked.
+  - id: P-12
+    rule: Configured behaviour as a claim, unless the ledger proves the behaviour.
+    enforced_by: [E-15, T-15]
+    rationale: >
+      A setting in a file shows intent. What the system does with it is behaviour, which
+      needs behavioural evidence or stronger. Without that, it is a commitment.
 
 # --------------------------------------------------------------- PERMITTED
 may_publish:
@@ -42,6 +58,10 @@ may_publish:
   - Stable evidence identifiers (never the underlying paths).
   - Approved public_wording from the ledger, verbatim.
   - Limitations, gaps and things explicitly not claimed.
+  - >-
+    Commitments, only as team statements - under the label "Statement from the team",
+    with owner and date, verbatim from wording a person wrote, apart from the claims and
+    with no status or evidence marker.
   - Architectural description at a level that does not aid an attacker.
 
 # ------------------------------------------------------------------ WORDING
@@ -59,6 +79,12 @@ wording_rules:
     rule: State what is NOT claimed wherever a reader might otherwise assume it.
   - id: W-05
     rule: Never imply independent verification that has not occurred.
+  - id: W-06
+    rule: >
+      A commitment is never drafted by a prompt. It goes to a person on the team, who
+      writes the wording and is named as its owner. It is published as a statement from
+      the team, never as a claim.
+    enforced_by: [E-15, T-16]
 
 # ------------------------------------------------------------- DECISION LOG
 decisions:
@@ -91,4 +117,5 @@ review:
     - No contradicted, planned or unknown claim appears.
     - validate_trust_wall.py reports no T-* errors.
     - limitations.md reflects current gaps.
+    - No commitment appears as a claim; every team statement was written by its owner.
     - Removed claims were removed because evidence changed, not because they were inconvenient.

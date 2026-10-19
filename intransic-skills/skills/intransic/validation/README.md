@@ -10,6 +10,9 @@ Mechanical checks that the Foundation, evidence ledger and Trust Wall remain con
 - Nothing is published that the evidence ledger does not support.
 - Every claim resolves to a ledger entry, and every cited file exists.
 - That no claim is marked `verified` on existence-only evidence.
+- That observations of the running system are dated within their own, shorter freshness window, and, under `--release`, that they were re-dated for this release.
+- That a status a prompt produced records which prompt, and that the recorded fingerprint agrees with the declared version.
+- That no entry labelled a commitment is published as a claim, and that a published commitment is labelled as a statement from the team.
 - No contradicted, planned or unknown claim has leaked into public assets.
 - No secret-shaped values, internal hostnames or restricted promotional terms appear in public files.
 - That the specific structural properties you declared as `R-*` rules still hold.
@@ -19,6 +22,9 @@ Mechanical checks that the Foundation, evidence ledger and Trust Wall remain con
 - That a cited file actually contains what its explanation claims.
 - That a cited test passes, or asserts what its explanation says. `E-11` reads the ledger, not your test runner — it checks that behavioural evidence was *cited*, not that it was *green*.
 - That deployed configuration matches committed configuration.
+- That anyone actually re-observed what `observed_on` says was re-observed. `E-13` checks the date, not the looking.
+- That a prompt-produced status really came from the prompt it names, or that the same prompt would give the same answer twice. `E-14` makes a changed question *visible*; it does not make a model reproducible.
+- That every promise has been labelled as one. A commitment recorded as `claim_kind: evidenced` is invisible to `E-15`, `T-15` and `T-16`.
 - That a secret has not leaked — the config scan reads the working tree only. **A secret removed from `HEAD` remains in git history and this check will not see it.**
 
 A fully passing run means *"nothing is claimed that the evidence does not support"* — nothing more. Do not treat a green run as an assurance result.
@@ -40,7 +46,11 @@ pip install -r intransic/validation/requirements.txt
 ## Running
 
 ```bash
-python3 intransic/validation/validate_evidence.py     # ledger consistency (E-01..E-12)
+python3 intransic/validation/validate_evidence.py     # ledger consistency (E-01..E-15)
+python3 intransic/validation/validate_evidence.py --release --since <previous-release-date>
+                                                      # release gate: E-13 becomes an error
+python3 intransic/validation/prompt_identity.py --check
+                                                      # every installed prompt is registered
 python3 intransic/validation/validate_foundation.py   # foundation integrity (F-01..F-11)
 python3 intransic/validation/validate_trust_wall.py   # publication safety + conformance (T-*, R-*)
 ```
@@ -79,6 +89,9 @@ Defined in [`validation-rules.yaml`](validation-rules.yaml), grouped as:
 - **F-10..F-11** — Data governance: classification field paths exist, processor entries are complete and evidenced. See [Field-level PII and the processor register](#field-level-pii-and-the-processor-register).
 - **E-01..E-10** — Evidence integrity: unique IDs, verified claims carry evidence, cited paths exist, contradicted claims are never publishable, staleness. Note that `E-03` asks only whether evidence is *present*; `E-11` asks whether it is *strong enough*.
 - **E-11..E-12** — Evidence strength: `verified` needs behavioural evidence or stronger; documentation and git are never sole support. See [Evidence strength](#evidence-strength).
+- **E-13** — Freshness per evidence strength, and release re-observation. See [Evidence that describes a moment](#evidence-that-describes-a-moment).
+- **E-14** — Prompt identity on prompt-produced statuses. See [A verdict carries its prompt](#a-verdict-carries-its-prompt).
+- **E-15**, **T-15..T-16** — Evidenced, configured and commitment. See [A promise is not a fact](#a-promise-is-not-a-fact).
 - **T-01..T-14** — Trust Wall integrity: claims map to evidence, published wording matches the ledger exactly, no non-publishable statuses, no secret or internal leakage, no restricted terms, limitations page present.
 - **R-\*** — Repository conformance: structural properties of your codebase. **These are yours to write** — the rules file ships with worked examples for a .NET web API and an empty list. See the block comment above `repository_conformance:` for the four available rule kinds.
 
@@ -138,6 +151,130 @@ There is no mechanism preventing an assessor declaring a strength the citation
 does not deserve — the ledger is written by hand, and this check reads the
 ledger. What it removes is the *silent* case: `verified` can no longer be
 reached by accident, only by an assertion someone made on the record.
+
+## Evidence that describes a moment
+
+Evidence does not decay at one rate. An executed test describes the code at a
+commit, and stays true of that code. An observation of the running system, or of
+deployed configuration, describes a moment, and the next deploy can change it
+without touching a line the ledger cites. A deployed setting observed three
+releases ago is not evidence about this one.
+
+So each evidence item can carry `observed_on`, and strengths with their own
+window are judged by it. The defaults are 30 days for `operational` and
+`deployed`. Every other strength falls back to `max_claim_age_days`. Override
+them under `settings.freshness_days_by_strength`. `E-13` warns if the
+configuration lets an observation outlive a test.
+
+```yaml
+      - type: observation
+        observed_on: "2026-10-14"     # the day someone looked, not the day the entry was edited
+        explanation: An unauthenticated request to production returned 401.
+```
+
+`observed_on` is separate from the entry's `last_validated` on purpose. If the
+entry date were used, re-validating an entry for an unrelated reason would
+silently re-date an observation nobody repeated. Outside a release, an undated
+observation falls back to `last_validated` and is reported as info. Under
+`--release` it is an error.
+
+**`--release`** turns `E-13` into a gate for every `operational` or `deployed`
+item supporting a publishable entry. The item must be dated and inside its
+window, and with `--since <date of the previous release>` it must also have been
+observed after that release. Each finding has two fixes: re-observe the item and
+re-date it, or remove it (or declare the weaker strength it still has) and
+downgrade the claim if `verified` no longer has `behavioural` support.
+`prompts/release-validation.md` Step 2a is the procedure.
+
+The check reads a date. It cannot tell a real re-observation from a date
+someone moved, and the prompt says so as a rule. What it does remove is the
+silent case: an observation can no longer age past a release without anyone
+being asked about it.
+
+## A verdict carries its prompt
+
+The skill's prompts assign statuses and write wording. Those are verdicts, and a
+verdict is not interpretable without the question that produced it. Adding a
+single option to a judge prompt has been measured silently changing 2 verdicts
+out of 32, and one of the two was a real vulnerability that stopped being
+reported. Nothing in either run's summary looked abnormal. Without the prompt
+on record, a later reader cannot tell a re-derivation from a re-interpretation:
+the code changing and the question changing produce the same row.
+
+So an entry can carry `provenance`:
+
+```yaml
+    provenance:
+      produced_by: prompt
+      skill_version: "0.3.0"
+      prompt_file: release-validation.md
+      prompt_version: "0.3.0"        # declared by a human; readable; can be forgotten
+      prompt_sha256: 114a48…         # derived from the text; cannot be forgotten
+      model: <model id>
+      produced_on: "2026-10-19"
+      subject_commit: 50e2c2f
+```
+
+`prompt_identity.py` prints this block. Don't type it by hand. The fingerprint is
+the SHA-256 of the prompt file with line endings normalised to LF, and
+`prompt-registry.yaml` maps each fingerprint the skill has shipped to its file and
+declared version. The registry lives in `validation/`, apart from the prompts, so
+it can never be swept into a hash of its own.
+
+`E-14` checks that:
+
+- a `produced_by: prompt` entry carries all four identity fields (error),
+- the fingerprint, if registered, agrees with the declared file and version (error), since a disagreement means the version was forgotten,
+- the fingerprint is registered at all (warning, *unattributable*), since an unregistered one is a prompt that changed without anyone saying so,
+- every installed prompt is registered (warning), so a local edit is caught before it produces anything,
+- `subject_dirty: true` is reported (warning), because an uncommitted tree is no revision.
+
+**Why provenance is not required on every entry by default.** The rule is meant
+to bind claims a prompt produced. A validator reading a ledger cannot tell a
+prompt-written entry from a hand-written one, because nothing in an unlabelled
+entry says which it is. A blanket requirement would fail every existing ledger,
+including entries people wrote by hand, and still could not catch a prompt-produced
+entry that someone labelled `human`. So the enforceable form is conditional: if
+an entry says a prompt produced it, the identity must be complete and must agree
+with itself. The prompts tell the model to record provenance on every entry it
+changes. An entry with no provenance is counted in an info line. A repository
+whose ledger records provenance throughout sets `settings.require_provenance: true`,
+and from then on a missing block is an error.
+
+Prompts from before 0.3.0 are deliberately not registered. Entries they produced
+carry no fingerprint, and inventing one for a text nobody recorded would be the
+dishonesty the rule exists to prevent.
+
+## A promise is not a fact
+
+Questions a reader brings to a trust wall come in three kinds, recorded on each
+entry as `claim_kind`:
+
+| `claim_kind` | What it is | May be a claim? |
+|---|---|---|
+| `evidenced` (default) | A fact the ledger records | Yes, with the status its evidence supports |
+| `configured` | Behaviour set in code or config | Only with `behavioural` evidence or stronger. A setting in a file is intent, not behaviour. |
+| `commitment` | A promise or decision: written data-handling terms, a release to pin to, keeping a product out of scope | **Never.** At most a statement from the team. |
+
+- **`E-15`** — a commitment never holds `verified`, `implemented_unverified` or
+  `partial`, because those describe implementation. It names an `owner`. If it is
+  `public_safe`, it carries `provenance: {produced_by: human}`, because a drafted
+  promise is generated text asserting something no evidence supports. A public
+  `configured` entry needs behavioural proof. A public `evidenced` entry resting
+  only on configuration gets a warning suggesting `configured`.
+- **`T-15`** — no published claim rests on a commitment, or on unproven configured
+  behaviour, and a claim's stated `claim_kind` matches the ledger.
+- **`T-16`** — a commitment is published only under `team_statements` in
+  `claims.json`, with `presented_as: statement_from_team` and wording and owner
+  matching the ledger exactly. On a page, its wording must sit within
+  `team_statement_context_lines` of the label ("Statement from the team") and of
+  no `Status:` or `Evidence:` marker.
+
+The page scan looks for verbatim wording, so a reworded commitment escapes it.
+That is the same reason pages are generated from the ledger and never edited by
+hand (`T-04`). The bigger gap is the one in the table above: a promise recorded
+as `evidenced` is invisible to all three rules. Labelling it is the assessor's
+job, and `prompts/trust-wall-refresh.md` Step 3a tells the model to do it.
 
 ## Why the `R-*` rules exist at all
 

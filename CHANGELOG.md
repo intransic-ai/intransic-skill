@@ -6,6 +6,90 @@ The version in `.claude-plugin/marketplace.json` and
 `intransic-skills/.claude-plugin/plugin.json` must match the most recent
 released entry below. A release is a git tag of the form `v<version>`.
 
+## [0.3.0] — 2026-10-19
+
+Three places where the skill let a statement go further than its evidence:
+an observation of the running system stayed valid as long as a test did, a
+status a prompt produced carried no record of the prompt, and a promise could
+be published as if it were a checked fact.
+
+### Added
+
+- **Per-strength freshness, and release re-observation (`E-13`).** Evidence
+  items gain `observed_on`. `operational` and `deployed` evidence is judged by
+  its own date against a shorter window (30 days by default, configurable in
+  `settings.freshness_days_by_strength`). Everything else keeps
+  `max_claim_age_days`. The date is per item, not per entry, so re-validating
+  an entry cannot silently re-date an observation nobody repeated.
+  `validate_evidence.py --release [--since <previous release>]` makes `E-13`
+  blocking. Any `operational` or `deployed` item behind a publishable claim
+  that is undated, expired, or older than the previous release must be
+  re-observed and re-dated, or dropped, with the claim downgraded.
+  `prompts/release-validation.md` gains Step 2a, the procedure, and a rule
+  against re-dating an observation that was not repeated. `E-13` also warns
+  if the configuration lets an observation outlive a test.
+
+- **Prompt identity on prompt-produced statuses (`E-14`).** Ledger entries gain
+  `provenance`: `produced_by` (`prompt` | `human`) and, for a prompt,
+  `skill_version`, `prompt_file`, `prompt_version` (declared by a human) and
+  `prompt_sha256` (derived from the text), plus optional `model`,
+  `produced_on`, `subject_commit` and `subject_dirty`. The new
+  `validation/prompt-registry.yaml` maps every shipped prompt fingerprint to
+  its file and version. It is kept apart from the prompts so it cannot hash
+  itself. The new `validation/prompt_identity.py` prints the block to paste,
+  and `--check` verifies the installed prompts. `E-14` errors on an incomplete
+  identity or a fingerprint that contradicts its declared version, and warns
+  on an unregistered fingerprint (*unattributable*), a locally edited
+  installed prompt, or an assessment against an uncommitted tree. All four
+  prompts now tell the model to record it. The trigger was a measured
+  regression: adding one option to a judge prompt changed 2 of 32 verdicts,
+  and one of them was a real vulnerability that stopped being reported.
+
+- **Evidenced, configured, commitment (`E-15`, `T-15`, `T-16`).** Ledger
+  entries gain `claim_kind`. A `commitment` (a promise or decision) never holds
+  a publishable status, names an `owner`, and when public, carries
+  `provenance: {produced_by: human}`, because a drafted promise is generated
+  text asserting something no evidence supports. A `configured` entry is
+  published only with behavioural evidence or stronger. `claims.json` gains
+  `team_statements` (`presented_as: statement_from_team`), and a claim may
+  state `claim_kind`, but never `commitment`. The trust-wall validator refuses
+  a claim resting on a commitment or on unproven configured behaviour, and in
+  public pages requires a commitment's wording to sit under the label
+  "Statement from the team" with no `Status:` or `Evidence:` marker nearby.
+  Publication policy gains `P-11`, `P-12` and `W-06`.
+  `prompts/trust-wall-refresh.md` gains Step 3a.
+
+- Every new rule is also expressed in `evidence.schema.json` or
+  `trust-claim.schema.json` where JSON Schema can express it, matching how
+  `E-11` and `E-12` were done.
+
+### Not done, deliberately
+
+- **Provenance is not mandatory by default.** A validator cannot tell a
+  prompt-written entry from a hand-written one, so a blanket requirement would
+  fail every existing ledger without catching a prompt-written entry labelled
+  `human`. The enforceable form is conditional: an entry that says a prompt
+  produced it must carry a complete identity that agrees with itself. Absence
+  is counted in an info line. `settings.require_provenance: true` makes it
+  mandatory for a repository whose ledger records it throughout.
+- **Prompts from before 0.3.0 are not registered.** Entries they produced carry
+  no fingerprint, and back-filling one would invent provenance nobody recorded.
+- **`T-14` still uses one window.** A published claim's freshness is bounded by
+  its ledger entry, which `E-13` now judges per item.
+- **No release-assessment schema.** The release report records its prompt
+  identity in its header, but reports are not machine-validated.
+- **Unlabelled promises are not detected.** A commitment recorded as
+  `evidenced` is invisible to `E-15`, `T-15` and `T-16`. The rules keep
+  labelled commitments off the claim path, and the prompts tell the model to
+  label them.
+
+### Compatibility
+
+Every new field is optional, and every new setting has a built-in default. An
+existing 0.2.x ledger gains warnings and info lines but no new errors, with one
+exception: under `--release`, undated `operational` and `deployed` evidence
+behind a publishable claim blocks until it is re-observed and dated.
+
 ## [0.2.2] — 2026-09-18
 
 ### Added

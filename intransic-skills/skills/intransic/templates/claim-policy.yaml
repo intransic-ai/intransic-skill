@@ -41,6 +41,10 @@ status_requirements:
   deprecated:
     requires_all:
       - Still present, superseded, retained for compatibility.
+  # A commitment (claim_kind: commitment) is a promise or decision, not an
+  # implemented fact, so none of verified / implemented_unverified / partial apply
+  # to it. It holds 'planned' (a commitment to future work) or 'unknown', names an
+  # owner, and is published only as a statement from the team (publication P-11).
   contradicted:
     requires_all:
       - Evidence that positively disproves a documented or assumed claim.
@@ -120,13 +124,22 @@ configuration_caveat:
     system.
   consequence: >
     A claim resting solely on committed configuration is capped at 'partial' until the
-    effective deployed configuration is exported and diffed against it.
+    effective deployed configuration is exported and diffed against it. Where the claim is
+    about behaviour the configuration sets (claim_kind: configured), it is published only
+    once behavioural evidence proves that behaviour (E-15) - otherwise it is a commitment.
 
 # ------------------------------------------------------------------ LIFECYCLE
 downgrade_rule: >
   On revalidation, a claim whose supporting evidence has weakened is downgraded or removed.
   Claims are never carried forward on the strength of an earlier verification. Evidence IDs
   are preserved across downgrades so history remains traceable.
+
+freshness:
+  rule: >
+    Evidence about the running system decays faster than evidence about the code. Each
+    operational or deployed item carries observed_on, and is judged against its own shorter
+    window (E-13). A release re-observes it - and re-dates it only if it was actually
+    re-observed - or downgrades the claim it supports.
 
 escalation:
   - trigger: A claim moves to 'contradicted'

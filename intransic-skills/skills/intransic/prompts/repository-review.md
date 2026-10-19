@@ -22,7 +22,10 @@ Produce a repository summary, components discovered, likely-authoritative files,
 
 **2 — Present the generation plan.** Files to create, files to amend, assumptions, information excluded from public assets, likely Foundation sections and Trust Wall claims, validation approach. **Wait for approval.**
 
-**3 — Generate.** Foundation, internal assets, Trust Wall, validation tooling.
+**3 — Generate.** Foundation, internal assets, Trust Wall, validation tooling. For every ledger entry:
+- Record which kind of statement it is, as `claim_kind`: `evidenced` (a fact the ledger records, the default), `configured` (behaviour set in code or config, a claim only once behavioural evidence proves it), or `commitment` (a promise or decision). **Do not draft a commitment's public wording.** Leave it `public_safe: false` for a named person to answer (`E-15`).
+- Date every `operational` and `deployed` item with `observed_on`, the day you actually observed it (`E-13`).
+- Paste the block from `python3 intransic/validation/prompt_identity.py intransic/prompts/repository-review.md --model <model>` as `provenance` (`E-14`). The statuses you assign are verdicts this prompt produced.
 
 **4 — Validate.** Schemas parse; YAML/JSON valid; evidence paths resolve; public claims map to evidence; no secrets in public files; internal and public maturity agree; scripts execute.
 

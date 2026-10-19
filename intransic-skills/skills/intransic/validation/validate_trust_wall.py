@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Validate the public Trust Wall (rules T-01 .. T-14) and run repository
+"""Validate the public Trust Wall (rules T-01 .. T-16) and run repository
 conformance checks (R-*).
 
-Establishes that nothing is published which the ledger does not support, and that
-no secret-shaped or internal-only content has leaked into public files.
+Establishes that nothing is published which the ledger does not support, that no
+commitment is presented as a verified claim, and that no secret-shaped or
+internal-only content has leaked into public files.
 
 It does NOT establish that the system is secure, private or compliant. In particular
 the config-secret scan cannot see git history: a secret removed from HEAD remains
@@ -26,7 +27,8 @@ from pathlib import Path
 
 from _common import (  # type: ignore
     PUBLISHABLE_STATUSES, REPO_ROOT, Report,
-    as_date, ledger_index, load_json, load_rules, public_files, validate_with_schema,
+    as_date, claim_kind, ledger_index, load_json, load_rules, proves_behaviour,
+    public_files, validate_with_schema,
 )
 
 # Phrases indicating a restricted term is being disclaimed rather than asserted.
@@ -35,6 +37,10 @@ NEGATION_RE = re.compile(
     r"unfalsifiable|we prefer|not been|has not)", re.I)
 
 DEFAULT_INTERNAL_PATH_RE = r"\b(src|lib|app)/[A-Za-z0-9_]+\.[a-z]{2,4}\b"
+
+DEFAULT_TEAM_STATEMENT_LABEL = r"(?i)statement from the team"
+# The verification marker every published claim carries (process.md, Phase 4).
+VERIFICATION_MARKER_RE = re.compile(r"(?im)^\W*(status|evidence)\s*:")
 
 
 def check_claims(rep: Report, rules: dict, ledger: dict) -> None:
@@ -78,6 +84,20 @@ def check_claims(rep: Report, rules: dict, ledger: dict) -> None:
             if not entry.get("public_safe"):
                 rep.error("T-06", f"claim sourced from '{ref}' is marked public_safe: false", cid)
 
+            # T-15 a commitment is never a claim; configured behaviour only when proven
+            rep.checked += 1
+            kind = claim_kind(entry)
+            if kind == "commitment":
+                rep.error("T-15", f"claim rests on '{ref}', a commitment - a promise is not a "
+                                  f"verified fact; publish it, if at all, under team_statements", cid)
+            elif kind == "configured" and not proves_behaviour(entry):
+                rep.error("T-15", f"claim rests on '{ref}', configured behaviour the ledger does "
+                                  f"not prove - add behavioural evidence, or treat it as a "
+                                  f"commitment", cid)
+            if ref == cid and c.get("claim_kind") and c["claim_kind"] != kind:
+                rep.error("T-15", f"claim_kind '{c['claim_kind']}' differs from the ledger's "
+                                  f"'{kind}' (regenerate rather than hand-edit)", cid)
+
         # T-14 staleness
         rep.checked += 1
         lc = as_date(c.get("last_checked"))
@@ -85,6 +105,8 @@ def check_claims(rep: Report, rules: dict, ledger: dict) -> None:
             rep.error("T-14", "last_checked missing or not an ISO date", cid)
         elif (today - lc).days > max_age:
             rep.warn("T-14", f"claim not rechecked for {(today - lc).days} days", cid)
+
+    check_team_statements(rep, doc, ledger)
 
     # T-11 / T-12 audit and certification honesty
     rep.checked += 1
@@ -98,7 +120,69 @@ def check_claims(rep: Report, rules: dict, ledger: dict) -> None:
           f"| audited={doc.get('independently_audited')} | certified={doc.get('certified') or 'none'}")
 
 
-def scan_public_files(rep: Report, rules: dict) -> None:
+def check_team_statements(rep: Report, doc: dict, ledger: dict) -> None:
+    """T-16. A commitment appears only as a statement from the team, verbatim."""
+    claim_ids = {c.get("id") for c in doc.get("claims", [])}
+    for s in doc.get("team_statements") or []:
+        sid = s.get("id", "<unknown>")
+        rep.checked += 1
+        entry = ledger.get(sid)
+        if entry is None:
+            rep.error("T-16", f"team statement '{sid}' does not resolve to a ledger entry", sid)
+            continue
+        if claim_kind(entry) != "commitment":
+            rep.error("T-16", f"team statement sourced from a '{claim_kind(entry)}' entry - "
+                              f"team statements carry commitments only; a fact belongs in "
+                              f"claims with its evidence", sid)
+        if not entry.get("public_safe"):
+            rep.error("T-16", "team statement sourced from an entry marked public_safe: false", sid)
+        if (s.get("statement") or "").strip() != (entry.get("public_wording") or "").strip():
+            rep.error("T-16", "team statement differs from ledger public_wording "
+                              "(regenerate rather than hand-edit)", sid)
+        if s.get("owner") and entry.get("owner") and s["owner"] != entry["owner"]:
+            rep.error("T-16", f"team statement owner '{s['owner']}' differs from the "
+                              f"ledger's '{entry['owner']}'", sid)
+        if sid in claim_ids:
+            rep.error("T-16", "the same id is published both as a claim and as a team "
+                              "statement", sid)
+
+
+def scan_commitment_wording(rep: Report, rules: dict, ledger: dict, files: list[Path]) -> None:
+    """T-16. In a public page, commitment wording sits under its label, not a status.
+
+    Looks for each public commitment's exact wording. Within `team_statement_context_lines`
+    (default 3) of it there must be the label, and no verification marker
+    (`Status:` / `Evidence:`). A rewording escapes this check - which is why
+    pages are generated from the ledger, never written by hand (T-04).
+    """
+    settings = rules["settings"]
+    label = re.compile(settings.get("team_statement_label", DEFAULT_TEAM_STATEMENT_LABEL))
+    context = int(settings.get("team_statement_context_lines", 3))
+    commitments = [(eid, (e.get("public_wording") or "").strip()) for eid, e in ledger.items()
+                   if claim_kind(e) == "commitment" and (e.get("public_wording") or "").strip()]
+    if not commitments:
+        return
+    for path in files:
+        if path.suffix != ".md":
+            continue
+        rel = path.relative_to(REPO_ROOT).as_posix()
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        for eid, wording in commitments:
+            for i, line in enumerate(lines):
+                if wording not in line:
+                    continue
+                rep.checked += 1
+                window = "\n".join(lines[max(0, i - context):i + context + 1])
+                if not label.search(window):
+                    rep.error("T-16", f"commitment {eid} appears without the label "
+                                      f"'Statement from the team' (line {i + 1})", rel)
+                if VERIFICATION_MARKER_RE.search(window):
+                    rep.error("T-16", f"commitment {eid} appears beside a verification marker "
+                                      f"(line {i + 1}) - a promise carries no status and no "
+                                      f"evidence", rel)
+
+
+def scan_public_files(rep: Report, rules: dict, ledger: dict | None = None) -> None:
     settings = rules["settings"]
     files = public_files(rules)
     internal_path_re = settings.get("internal_path_pattern", DEFAULT_INTERNAL_PATH_RE)
@@ -149,6 +233,9 @@ def scan_public_files(rep: Report, rules: dict) -> None:
         rep.error("T-13", f"{lim_rel} is missing - a trust package must disclose limitations")
     elif len(lim.read_text(encoding="utf-8").split()) < min_words:
         rep.error("T-13", f"{lim_rel} is too thin to be a meaningful disclosure")
+
+    if ledger is not None:
+        scan_commitment_wording(rep, rules, ledger, files)
 
     print(f"Public scan: {len(files)} files checked")
 
@@ -477,7 +564,7 @@ def main() -> int:
     ledger = ledger_index()
     rep = Report("Trust Wall Validation")
     check_claims(rep, rules, ledger)
-    scan_public_files(rep, rules)
+    scan_public_files(rep, rules, ledger)
     repository_conformance(rep, rules)
     return rep.emit()
 

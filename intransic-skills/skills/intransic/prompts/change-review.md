@@ -60,7 +60,7 @@ For each removal, require an explicit justification in the change description. *
 
 ### Step 8 — Documentation and Foundation updates
 - Does this change a constraint, invariant, boundary, interface or data classification? → **Foundation must be updated.**
-- Does it change the status of a ledger claim? → **ledger must be updated.**
+- Does it change the status of a ledger claim? → **ledger must be updated**, with `provenance` from `python3 intransic/validation/prompt_identity.py intransic/prompts/change-review.md --model <model>` on each entry you change (`E-14`).
 - Does it invalidate an existing claim? → downgrade it; do not leave it stale.
 - Does it make an existing document wrong? → record in the contradiction register.
 

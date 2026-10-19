@@ -75,6 +75,55 @@ Set `strength:` on an item explicitly when a citation is *weaker* than its type
 suggests: a dormant interface cited as `implementation` is `existence`. The
 default cannot tell a live code path from a dead one.
 
+### Evidence ages at different rates
+
+A test describes the code at a commit and stays true of it. An observation of
+the running system, or of deployed configuration, describes a moment, and the
+next deploy can change it. So `operational` and `deployed` items carry
+`observed_on`, and expire sooner: 30 days by default, against
+`max_claim_age_days` (90) for everything else. Configure the windows in
+`settings.freshness_days_by_strength`.
+
+**A release re-observes them, or downgrades what they supported.**
+`validate_evidence.py --release --since <previous release>` makes `E-13` an
+error for any such item behind a publishable claim that is undated, expired, or
+older than the previous release. Re-date an item only when you actually looked
+again. The check reads the date, and moving the date without looking defeats it.
+
+## A verdict carries its prompt
+
+When you follow one of the `prompts/` and it leads you to set a status or write
+wording, that status is a verdict the prompt produced. Record which prompt:
+paste the block from `python3 intransic/validation/prompt_identity.py
+intransic/prompts/<prompt>.md --model <model>` as the entry's `provenance`. It
+holds `prompt_version`, declared by a human and forgettable, and
+`prompt_sha256`, derived from the text and not. `E-14` requires the full
+identity on any `produced_by: prompt` entry, checks it against
+`validation/prompt-registry.yaml`, and reports an unregistered fingerprint as
+*unattributable*. A prompt changed without anyone registering it is exactly the
+event this exists to catch.
+
+One added option in a judge prompt has been measured silently moving 2 of 32
+verdicts, one of them a real vulnerability that stopped being reported. Without
+the prompt on record, a changed verdict cannot be told apart from changed code.
+
+## A promise is not a fact
+
+Each ledger entry is one of three kinds (`claim_kind`):
+
+- **`evidenced`** (default): a fact the ledger records.
+- **`configured`**: behaviour set in code or config. It is a claim only when
+  `behavioural` evidence proves the behaviour. Otherwise treat it as a commitment.
+- **`commitment`**: a promise or decision, such as data-handling terms, a release
+  to pin to, or something kept out of scope. **Never a claim.** Do not draft its
+  wording. Leave it for a named person, who writes it and owns it. It may then
+  appear on the wall only under `team_statements`, labelled **Statement from the
+  team**, with no status and no evidence marker.
+
+`E-15`, `T-15` and `T-16` enforce this for every entry labelled as a commitment.
+None of them can find a promise that was never labelled as one, so labelling it
+is your job.
+
 ## Personal data gets the same discipline, at field level
 
 `data.classifications` should not stop at a category — trace it to real
@@ -105,7 +154,7 @@ is not a false claim but no claim at all.
 |---|---|
 | First time in this repository | Full build — read `reference/process.md`, follow the execution sequence below |
 | Reviewing a proposed change | `prompts/change-review.md` |
-| Before a release | `prompts/release-validation.md` |
+| Before a release | `prompts/release-validation.md`, gated by `validate_evidence.py --release` |
 | Evidence has moved since last time | `prompts/trust-wall-refresh.md` |
 | Full reassessment, or onboarding someone | `prompts/repository-review.md` |
 | Just checking consistency | `python3 intransic/validation/validate_*.py` |
@@ -214,7 +263,9 @@ never be added to the application's own manifest.
 **"Nothing is claimed that the evidence does not support."** Nothing more.
 
 It does not mean the system is secure, correct, private or compliant. It does
-not mean a cited file contains what its explanation claims, that deployed
+not mean a cited file contains what its explanation claims, that an observation
+dated today was actually repeated today, that a model would give the same
+verdict twice, that every promise has been labelled as one, that deployed
 configuration matches committed configuration, or that no secret has leaked —
 the config scan reads the working tree, and a secret removed from `HEAD` remains
 in history.

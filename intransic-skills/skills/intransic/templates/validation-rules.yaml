@@ -28,6 +28,8 @@ paths:
   claims: trust/claims.json
   trust_dir: trust/
   limitations: trust/limitations.md
+  prompts: intransic/prompts
+  prompt_registry: intransic/validation/prompt-registry.yaml
   schemas:
     foundation: intransic/schemas/foundation.schema.json
     evidence: intransic/schemas/evidence.schema.json
@@ -102,6 +104,7 @@ evidence_integrity:
   - id: E-08
     rule: Entries not revalidated within max_claim_age_days are flagged stale.
     severity: warning
+    notes: Entry-level. Evidence that decays faster than the entry is judged per item by E-13.
   - id: E-09
     rule: Evidence of type observation or git may omit a path; all other types may not.
     severity: error
@@ -126,6 +129,47 @@ evidence_integrity:
       Documentation is a claim to be verified, never evidence. A commit shows a
       change was made, not that it survived — see E-11's rationale for what
       happens next.
+  - id: E-13
+    rule: >
+      Evidence of a strength with its own freshness window (by default operational and
+      deployed) is judged by its observed_on date against that window. Under --release,
+      every operational or deployed item supporting a publishable entry must be dated,
+      inside its window, and observed on or after --since; otherwise the release is blocked
+      until it is re-observed or the claim it supports is downgraded.
+    severity: warning (error under --release)
+    rationale: >
+      A test describes the code at a commit and stays true of it. An observation of the
+      running system describes a moment, and the next deploy can change it without touching
+      a line the ledger cites. A deployed setting observed three releases ago is not evidence
+      about this one. Without a per-item date, re-dating an entry would silently re-date an
+      observation nobody repeated.
+    establishes: The ledger dates the observation recently - NOT that anyone looked, or that what they saw is what the explanation says.
+  - id: E-14
+    rule: >
+      An entry whose provenance says a prompt produced it records skill_version, prompt_file,
+      prompt_version and prompt_sha256; the fingerprint must agree with the declared file and
+      version in prompt-registry.yaml. An unregistered fingerprint is reported as
+      unattributable. Every installed prompt must be registered. With
+      settings.require_provenance, every entry must carry provenance.
+    severity: error (unregistered fingerprint and unregistered installed prompt are warnings)
+    rationale: >
+      A status a model assigned means "this holds, under the question we asked". Adding one
+      option to a judge prompt has been measured silently moving 2 of 32 verdicts, one of
+      them a real vulnerability that stopped being reported, with nothing abnormal in either
+      run's summary. Without the prompt, a later reader cannot tell a re-derivation from a
+      re-interpretation: the code changing and the question changing produce the same row.
+    establishes: The recorded prompt identity is complete and self-consistent - NOT that the prompt was actually followed, nor that the same prompt would give the same answer twice.
+  - id: E-15
+    rule: >
+      A commitment (claim_kind commitment) never holds a publishable status, names an owner,
+      and if public_safe carries provenance produced_by human. Configured behaviour
+      (claim_kind configured) is published only with behavioural evidence or stronger.
+    severity: error
+    rationale: >
+      A promise or decision is not a fact, and a drafted promise is generated text asserting
+      something no evidence supports. A setting in a file is intent; what it does at runtime
+      is behaviour, and only behavioural evidence shows it.
+    establishes: Entries labelled as commitments are kept off the claim path - NOT that every commitment has been labelled as one. A promise recorded as claim_kind evidenced is invisible to this rule.
 
 # Evidence strength ladder, weakest first. An item may declare `strength:`
 # explicitly; otherwise the default for its type applies.
@@ -192,6 +236,20 @@ trust_wall_integrity:
   - id: T-14
     rule: Claims older than max_claim_age_days are flagged stale.
     severity: warning
+  - id: T-15
+    rule: >
+      No published claim rests on a commitment, or on configured behaviour the ledger does
+      not prove; a claim's claim_kind, if stated, matches the ledger.
+    severity: error
+    rationale: A promise presented as a verified fact misleads the reader about what was checked.
+  - id: T-16
+    rule: >
+      Every team statement resolves to a public commitment, matches its ledger wording and
+      owner exactly, and is not also published as a claim. In public pages, a commitment's
+      wording sits within team_statement_context_lines of the label and of no Status: or
+      Evidence: marker.
+    severity: error
+    establishes: Verbatim wording is labelled. A reworded commitment escapes the page scan, which is why pages are generated, never hand-edited (T-04).
 
 # ------------------------------------------------------- REPOSITORY CONFORMANCE
 #
@@ -375,6 +433,24 @@ repository_conformance: []
 # ------------------------------------------------------------------- SETTINGS
 settings:
   max_claim_age_days: 90
+
+  # E-13. Per-strength freshness, in days, measured per evidence item from its
+  # observed_on. Strengths not named here fall back to max_claim_age_days.
+  # Evidence about the running system decays faster than a test of the code:
+  # keep operational and deployed at or below behavioural (E-13 warns if not).
+  freshness_days_by_strength:
+    operational: 30
+    deployed: 30
+
+  # E-14. true makes provenance mandatory on every entry, human or prompt.
+  # Off by default only because the validator cannot tell a prompt-produced
+  # entry from a hand-written one by inspection; turn it on once your ledger
+  # records provenance throughout.
+  require_provenance: false
+
+  # T-16. How a commitment is labelled on a public page.
+  team_statement_label: "(?i)statement from the team"
+  team_statement_context_lines: 3
   min_limitations_words: 150
 
   # Public files may not reference internal repository layout. Tune the

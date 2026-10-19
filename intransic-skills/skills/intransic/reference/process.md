@@ -163,6 +163,7 @@ public and internal.
 ```yaml
 - id: AUTH-001
   category: authentication
+  claim_kind: evidenced  # evidenced | configured | commitment — see below
   claim: Authentication is delegated to an external identity provider.
   status: verified
   confidence: high
@@ -179,11 +180,20 @@ public and internal.
       path: …
       test: …
       explanation: …
+    - type: observation   # strength: operational — expires in 30 days, not 90
+      observed_on: YYYY-MM-DD
+      explanation: …
   contradictions: []
   public_safe: true
   public_wording: Authentication is handled through a dedicated identity provider.
   internal_notes: …
   last_validated: YYYY-MM-DD
+  provenance:             # printed by validation/prompt_identity.py — never typed
+    produced_by: prompt
+    skill_version: …
+    prompt_file: repository-review.md
+    prompt_version: …
+    prompt_sha256: …
 ```
 
 ID prefixes, stable across revalidations: `ARCH` `AUTH` `SEC` `PRIV` `DATA`
@@ -216,6 +226,17 @@ said so.
 `public_wording` lives here, beside its evidence, because `trust/claims.json` is
 **generated** from the ledger. That is what stops public wording drifting away
 from what supports it.
+
+### Not every entry is a fact
+
+Record a promise or decision (terms the team will honour, a release to pin to,
+something kept out of scope) as `claim_kind: commitment`, with status `planned`
+or `unknown`, an `owner`, and `public_safe: false`. Do not draft its wording. A
+drafted promise is generated text asserting something no evidence supports.
+The owner writes it, and it is published only as a statement from the team.
+Behaviour that a setting produces is `claim_kind: configured`, and it reaches
+the wall as a claim only with behavioural evidence. `E-15`, `T-15` and `T-16`
+enforce both, and `validation/README.md` explains what they cannot catch.
 
 ---
 
@@ -260,6 +281,14 @@ Last checked: 2026-07-25
 ```
 
 Public claims reference evidence IDs; the paths stay in the internal ledger.
+
+A commitment never carries that marker. If it is published at all, it goes in
+its own section, apart from the claims:
+
+```
+Statement from the team (Head of Engineering, 2026-10-19)
+We give customers 30 days notice before adding a new data processor.
+```
 
 ---
 

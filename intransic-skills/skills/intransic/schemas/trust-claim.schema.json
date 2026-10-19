@@ -24,6 +24,11 @@
     "claims": {
       "type": "array",
       "items": { "$ref": "#/$defs/claim" }
+    },
+    "team_statements": {
+      "type": "array",
+      "description": "Commitments — promises or decisions, not facts. Rendered apart from the claims and labelled as statements from the team, never with a verification status. Optional; omit when there are none.",
+      "items": { "$ref": "#/$defs/teamStatement" }
     }
   },
   "$defs": {
@@ -47,12 +52,36 @@
           "description": "Publishable statuses only. planned/unknown/contradicted/deprecated must never appear."
         },
         "confidence": { "enum": ["high", "medium", "low", "unknown"] },
+        "claim_kind": {
+          "enum": ["evidenced", "configured"],
+          "description": "A commitment is not a claim and may not appear here — see team_statements."
+        },
         "evidence": {
           "type": "array",
           "minItems": 1,
           "items": { "type": "string", "pattern": "^(ARCH|AUTH|SEC|PRIV|DATA|API|REL|OBS|TEST|OPS|GOV|INT)-\\d{3}$" }
         },
         "last_checked": { "type": "string", "format": "date" }
+      }
+    },
+    "teamStatement": {
+      "type": "object",
+      "required": ["id", "section", "statement", "presented_as", "owner", "made_on"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^(ARCH|AUTH|SEC|PRIV|DATA|API|REL|OBS|TEST|OPS|GOV|INT)-\\d{3}$" },
+        "section": { "type": "string" },
+        "statement": {
+          "type": "string",
+          "minLength": 10,
+          "description": "Must match public_wording of a commitment entry in the ledger exactly."
+        },
+        "presented_as": {
+          "const": "statement_from_team",
+          "description": "Renders as 'Statement from the team'. Never as verified, never with evidence identifiers."
+        },
+        "owner": { "type": "string", "minLength": 1 },
+        "made_on": { "type": "string", "format": "date" }
       }
     }
   }
