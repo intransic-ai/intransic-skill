@@ -63,6 +63,13 @@ be published as if it were a checked fact.
   `trust-claim.schema.json` where JSON Schema can express it, matching how
   `E-11` and `E-12` were done.
 
+### Changed
+
+- **Ownership.** The skill and its IP are owned by **Intransic Holdings Pty
+  Ltd**, not Intransic Data Pty Ltd as 0.2.1 recorded. Licence copyright,
+  plugin author and marketplace owner updated. The 0.2.1 entry below is left
+  as it was released.
+
 ### Not done, deliberately
 
 - **Provenance is not mandatory by default.** A validator cannot tell a
