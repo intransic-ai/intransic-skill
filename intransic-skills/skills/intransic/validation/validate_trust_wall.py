@@ -59,21 +59,14 @@ def check_claims(rep: Report, rules: dict, ledger: dict) -> None:
         if not refs:                                               # T-02
             rep.error("T-02", "published claim has no evidence reference", cid)
 
+        check_against_source(rep, c, ledger.get(cid), cid)         # T-04
+
         for ref in refs:                                           # T-03
             rep.checked += 1
             entry = ledger.get(ref)
             if entry is None:
                 rep.error("T-03", f"evidence '{ref}' does not resolve to a ledger entry", cid)
                 continue
-
-            # T-04 wording must match ledger exactly
-            rep.checked += 1
-            if ref == cid:
-                approved = (entry.get("public_wording") or "").strip()
-                published = (c.get("claim") or "").strip()
-                if approved != published:
-                    rep.error("T-04", "published wording differs from ledger public_wording "
-                                      "(regenerate rather than hand-edit)", cid)
 
             # T-05 / T-06 publishability
             rep.checked += 1
@@ -94,9 +87,13 @@ def check_claims(rep: Report, rules: dict, ledger: dict) -> None:
                 rep.error("T-15", f"claim rests on '{ref}', configured behaviour the ledger does "
                                   f"not prove - add behavioural evidence, or treat it as a "
                                   f"commitment", cid)
-            if ref == cid and c.get("claim_kind") and c["claim_kind"] != kind:
+        # T-15 a stated claim_kind matches the claim's own ledger entry
+        source = ledger.get(cid)
+        if source is not None and c.get("claim_kind"):
+            rep.checked += 1
+            if c["claim_kind"] != claim_kind(source):
                 rep.error("T-15", f"claim_kind '{c['claim_kind']}' differs from the ledger's "
-                                  f"'{kind}' (regenerate rather than hand-edit)", cid)
+                                  f"'{claim_kind(source)}' (regenerate rather than hand-edit)", cid)
 
         # T-14 staleness
         rep.checked += 1
@@ -118,6 +115,35 @@ def check_claims(rep: Report, rules: dict, ledger: dict) -> None:
 
     print(f"Trust Wall: {len(doc.get('claims', []))} published claims "
           f"| audited={doc.get('independently_audited')} | certified={doc.get('certified') or 'none'}")
+
+
+def check_against_source(rep: Report, c: dict, source: dict | None, cid: str) -> None:
+    """T-04. A published claim says what its own ledger entry approved, no more.
+
+    A claim's id is the id of the ledger entry it is published from. Its wording
+    and status are compared with that entry whatever its `evidence` list cites.
+    Before 0.3.0 the comparison ran only when the claim cited its own id as
+    evidence, so a claim citing other entries was published unchecked.
+
+    Status is compared because T-05 only asks whether the ledger's status is
+    publishable. Without this, a claim the ledger had downgraded to
+    `implemented_unverified` could still say `verified` on the wall.
+    """
+    rep.checked += 1
+    if source is None:
+        rep.error("T-04", "claim id does not resolve to a ledger entry, so its wording "
+                          "cannot be checked - a claim is published under the id of the "
+                          "entry it comes from", cid)
+        return
+    approved = (source.get("public_wording") or "").strip()
+    published = (c.get("claim") or "").strip()
+    if approved != published:
+        rep.error("T-04", "published wording differs from ledger public_wording "
+                          "(regenerate rather than hand-edit)", cid)
+    rep.checked += 1
+    if c.get("status") != source.get("status"):
+        rep.error("T-04", f"published status '{c.get('status')}' differs from the ledger's "
+                          f"'{source.get('status')}' (regenerate rather than hand-edit)", cid)
 
 
 def check_team_statements(rep: Report, doc: dict, ledger: dict) -> None:

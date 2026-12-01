@@ -6,12 +6,14 @@ The version in `.claude-plugin/marketplace.json` and
 `intransic-skills/.claude-plugin/plugin.json` must match the most recent
 released entry below. A release is a git tag of the form `v<version>`.
 
-## [0.3.0] — 2026-10-19
+## [0.3.0] — 2026-12-01
 
-Three places where the skill let a statement go further than its evidence:
+Four places where the skill let a statement go further than its evidence:
 an observation of the running system stayed valid as long as a test did, a
-status a prompt produced carried no record of the prompt, and a promise could
-be published as if it were a checked fact.
+status a prompt produced carried no record of the prompt, a promise could
+be published as if it were a checked fact, and a published claim's wording and
+status were compared with the ledger only when the claim happened to cite its
+own id.
 
 ### Added
 
@@ -59,11 +61,50 @@ be published as if it were a checked fact.
   Publication policy gains `P-11`, `P-12` and `W-06`.
   `prompts/trust-wall-refresh.md` gains Step 3a.
 
+- **`generate_claims.py`: `claims.json` is generated, as the process always
+  said.** Before this release the skill said never to hand-edit `claims.json`,
+  but it shipped nothing that generated the file, so every `claims.json` was
+  written by hand. The new `validation/generate_claims.py` builds it from the
+  ledger. It publishes as claims only entries that have a publishable status,
+  are `public_safe`, have `public_wording`, are not deferred and are not
+  commitments, and, for `configured`, are proven. Public commitments with an
+  owner and human provenance go under `team_statements`. Each entry it holds
+  back is printed with the reason. The output is deterministic, and `--check`
+  fails if the file on disk differs, for use in CI. Fields the ledger does not
+  hold (`verification_method`, `independently_audited`, `certified`) are carried
+  over from the existing file, and `T-11` and `T-12` still apply to them. So
+  are each claim's public `section` heading, unless `settings.claim_sections`
+  maps the ledger category to one, and its position. Neither affects what is
+  claimed. Run against two real trust packages written by hand, it reproduced
+  every claim exactly. The only differences were defects in the hand-written
+  files: a `foundation_version` two releases behind its ledger, and a system
+  named by its repository name rather than its configured public name.
+  `validation-rules.yaml` gains `paths.config` and `settings.claim_sections`. The refresh, release and
+  change-review prompts, the publication-policy checklist and `SKILL.md` now
+  call the generator.
+
 - Every new rule is also expressed in `evidence.schema.json` or
   `trust-claim.schema.json` where JSON Schema can express it, matching how
   `E-11` and `E-12` were done.
 
 ### Changed
+
+- **`T-04` compares every published claim with its own ledger entry.** It used
+  to run inside the loop over a claim's `evidence` list, and only when an
+  evidence id equalled the claim id. A claim citing other entries was never
+  compared, so its wording could say anything. Now each claim's id must
+  resolve to a ledger entry, and the claim's wording **and status** must match
+  that entry. Status is new: `T-05` only asks whether the ledger's status is
+  publishable, so before this a claim the ledger had downgraded to
+  `implemented_unverified` could still say `verified`. The stated
+  `claim_kind` check in `T-15` had the same condition and is fixed the same
+  way. A hand-edited claim of this shape passed 0.2.2's validator with no
+  errors.
+
+- **Phase 4 is "Produce the trust package"**, not "Produce the Trust Wall".
+  It writes files the repository publishes itself. A hosted, third-party
+  observed trust wall is a different thing, and the old heading let a reader
+  take one for the other. File names and prompt names are unchanged.
 
 - **Ownership.** The skill and its IP are owned by **Intransic Holdings Pty
   Ltd**, not Intransic Data Pty Ltd as 0.2.1 recorded. Licence copyright,
@@ -96,6 +137,12 @@ Every new field is optional, and every new setting has a built-in default. An
 existing 0.2.x ledger gains warnings and info lines but no new errors, with one
 exception: under `--release`, undated `operational` and `deployed` evidence
 behind a publishable claim blocks until it is re-observed and dated.
+
+An existing `claims.json` can fail the corrected `T-04` where 0.2.2 passed it:
+a claim whose id is not a ledger entry, or whose wording or status differs
+from that entry. Each of these is a claim that was never checked. Run
+`generate_claims.py` and review what it prints as withheld. If a claim you
+expected is missing, fix the ledger entry, not the generated file.
 
 ## [0.2.2] — 2026-09-18
 

@@ -224,8 +224,8 @@ status available was `implemented_unverified`, and the Trust Wall would have
 said so.
 
 `public_wording` lives here, beside its evidence, because `trust/claims.json` is
-**generated** from the ledger. That is what stops public wording drifting away
-from what supports it.
+**generated** from the ledger by `validation/generate_claims.py`. That is what
+stops public wording drifting away from what supports it.
 
 ### Not every entry is a fact
 
@@ -240,7 +240,7 @@ enforce both, and `validation/README.md` explains what they cannot catch.
 
 ---
 
-## Phase 4 — Produce the Trust Wall
+## Phase 4 — Produce the trust package
 
 ```
 trust/
@@ -251,6 +251,23 @@ trust/
 ├── security.md            ├── limitations.md
                            └── verification-method.md
 ```
+
+This phase writes files into the repository: a trust package that you run and
+publish yourself. It is not a hosted trust wall that a third party observes
+and signs. Call it the trust package, so a reader cannot take one for the
+other.
+
+Generate `claims.json`. Do not write it:
+
+```bash
+python3 intransic/validation/generate_claims.py          # writes trust/claims.json
+python3 intransic/validation/generate_claims.py --check  # in CI: fails if it is stale
+```
+
+The generator publishes only entries that are publishable, `public_safe`, worded,
+not deferred, and not commitments. It lists each entry it holds back, with the
+reason. Commitments go under `team_statements`. `T-04` then fails any claim
+whose wording or status differs from its own ledger entry.
 
 Factual, plain-language, useful to technical and non-technical readers,
 restrained rather than promotional, backed by evidence IDs, explicit about

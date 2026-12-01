@@ -53,6 +53,9 @@ python3 intransic/validation/prompt_identity.py --check
                                                       # every installed prompt is registered
 python3 intransic/validation/validate_foundation.py   # foundation integrity (F-01..F-11)
 python3 intransic/validation/validate_trust_wall.py   # publication safety + conformance (T-*, R-*)
+python3 intransic/validation/generate_claims.py       # write trust/claims.json from the ledger
+python3 intransic/validation/generate_claims.py --check
+                                                      # CI: fail if claims.json is stale or hand-edited
 ```
 
 Run all three:
@@ -101,7 +104,11 @@ F, E and T are stack-independent and should be carried across repositories uncha
 
 ## Why `T-04` exists
 
-Public wording lives in the ledger beside its evidence, and `trust/claims.json` is **generated** from it. `T-04` fails if published text no longer matches its approved wording — which is what happens when someone edits the Trust Wall by hand. Regenerate rather than edit.
+Public wording lives in the ledger beside its evidence, and `trust/claims.json` is **generated** from it by `generate_claims.py`. `T-04` fails if a published claim's wording or status differs from the ledger entry it is published under. That is what happens when someone edits the trust package by hand. Regenerate rather than edit.
+
+A claim is published under the id of its own ledger entry, and `T-04` compares the claim with that entry whatever its `evidence` list cites. Before 0.3.0 the comparison ran only when a claim cited its own id. A claim citing other entries was never compared, so its wording and status could say anything. Status is compared because `T-05` asks only whether the *ledger's* status is publishable. Without the comparison, a claim the ledger had downgraded could still say `verified` on the page.
+
+`generate_claims.py` is the other half. The process has always said `claims.json` is generated, and until 0.3.0 nothing generated it. It publishes only what the ledger allows: a publishable status, `public_safe`, worded, not deferred, not a commitment, and for `configured`, proven. It prints every entry it holds back, with the reason. Its output is byte-for-byte deterministic, so `--check` can run in CI. It establishes that `claims.json` says what the ledger says, and nothing about whether the ledger is right.
 
 ## Evidence strength
 

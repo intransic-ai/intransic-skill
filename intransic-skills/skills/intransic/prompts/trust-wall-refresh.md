@@ -75,7 +75,13 @@ Has anything previously withheld become publishable? Check especially claims def
 If the refresh reveals a new gap, add it to `trust/limitations.md`. Do not quietly drop a claim — a reader who saw it before deserves to know it was withdrawn. If a claim was withdrawn because of an unremediated security finding, follow publication policy `P-04`: withhold the specifics, but ensure `limitations.md` still discloses that a withheld category exists.
 
 ### Step 7 — Regenerate and validate
-Regenerate `trust/claims.json` from the ledger — **never hand-edit it**, and never hand-edit claim wording in `trust/*.md` (rule `T-04` will fail). Then:
+Regenerate `trust/claims.json` from the ledger — **never hand-edit it**, and never hand-edit claim wording in `trust/*.md` (rule `T-04` will fail):
+
+```bash
+python3 intransic/validation/generate_claims.py
+```
+
+It prints every entry it held back, with the reason. Check that list against your WITHDRAWN and AWAITING THE TEAM sections: an entry you expected on the wall that appears there is a ledger problem to fix in the ledger, not in `claims.json`. Then:
 
 ```bash
 python3 intransic/validation/validate_evidence.py

@@ -48,6 +48,7 @@ validation:
     - intransic/validation/validate_evidence.py
     - intransic/validation/validate_foundation.py
     - intransic/validation/validate_trust_wall.py
+  generator: intransic/validation/generate_claims.py   # writes trust/claims.json; --check in CI
   requirements: intransic/validation/requirements.txt
   dependency_note: >
     Validator dependencies are development-only. They must not be added to the

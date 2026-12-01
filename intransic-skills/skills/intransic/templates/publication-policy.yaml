@@ -115,6 +115,7 @@ review:
   checklist:
     - Every claim traces to a ledger entry with supporting evidence.
     - No contradicted, planned or unknown claim appears.
+    - generate_claims.py --check passes: claims.json is what the ledger generates.
     - validate_trust_wall.py reports no T-* errors.
     - limitations.md reflects current gaps.
     - No commitment appears as a claim; every team statement was written by its owner.

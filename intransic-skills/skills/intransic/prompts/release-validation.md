@@ -49,8 +49,11 @@ Then run the release gate, passing the date of the previous release so observati
 ```bash
 python3 intransic/validation/validate_evidence.py --release --since <previous-release-date>
 python3 intransic/validation/validate_foundation.py
+python3 intransic/validation/generate_claims.py --check
 python3 intransic/validation/validate_trust_wall.py
 ```
+
+`generate_claims.py --check` fails if `trust/claims.json` is not what the ledger generates, which means it was edited by hand or not regenerated after the ledger changed.
 
 Under `--release`, `E-13` is an error rather than a warning: an `operational` or `deployed` item supporting a publishable claim that is undated, outside its freshness window, or observed before `--since` blocks the release until it is re-observed or the claim is downgraded.
 
@@ -77,7 +80,7 @@ For each critical path — authentication, authorisation, consent, clinical data
 Check each entry in `known_state.gating_defects`. For each: still open, or remediated and re-verified? **An open gating defect blocks a production release** regardless of what else is green.
 
 ### Step 7 — Trust Wall accuracy
-Would every published claim survive scrutiny today? Downgrade or remove any that would not, regenerate `trust/claims.json` from the ledger, and update `limitations.md` with material new limitations.
+Would every published claim survive scrutiny today? Downgrade or remove any that would not, regenerate `trust/claims.json` from the ledger (`generate_claims.py`), and update `limitations.md` with material new limitations.
 
 ---
 

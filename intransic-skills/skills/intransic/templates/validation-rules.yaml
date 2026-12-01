@@ -26,6 +26,7 @@ paths:
   foundation_md: foundation/FOUNDATION.md
   ledger: intransic/internal/evidence-ledger.yaml
   claims: trust/claims.json
+  config: intransic/config/intransic.config.yaml
   trust_dir: trust/
   limitations: trust/limitations.md
   prompts: intransic/prompts
@@ -201,9 +202,12 @@ trust_wall_integrity:
     rule: Every referenced evidence ID resolves to a ledger entry.
     severity: error
   - id: T-04
-    rule: Every published claim's text matches its ledger public_wording exactly.
+    rule: >
+      Every published claim's id is a ledger entry, and its text and status match that
+      entry's public_wording and status exactly, whatever its evidence list cites.
     severity: error
-    rationale: Prevents public wording drifting from its evidence through hand-editing.
+    rationale: Prevents public wording or status drifting from its evidence through hand-editing.
+    establishes: claims.json says what the ledger says - NOT that the ledger is right. generate_claims.py produces a file that passes by construction.
   - id: T-05
     rule: No published claim has status planned, unknown, deprecated or contradicted.
     severity: error
@@ -433,6 +437,12 @@ repository_conformance: []
 # ------------------------------------------------------------------- SETTINGS
 settings:
   max_claim_age_days: 90
+
+  # generate_claims.py. The public heading each ledger category is published
+  # under, e.g. authentication: Identity and access. A category not named here
+  # keeps the section it already has in claims.json, or else is used as it is.
+  # Presentation only: wording and status always come from the ledger.
+  claim_sections: {}
 
   # E-13. Per-strength freshness, in days, measured per evidence item from its
   # observed_on. Strengths not named here fall back to max_claim_age_days.

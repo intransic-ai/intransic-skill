@@ -67,7 +67,7 @@ For each removal, require an explicit justification in the change description. *
 ### Step 9 — Trust Wall impact
 - Does it strengthen evidence for a withheld claim? (e.g. closing `AUTH-006` unblocks `AUTH-003`)
 - Does it weaken evidence for a published claim? → the claim must be **downgraded or removed before merge**.
-- Does it require regenerating `trust/claims.json`?
+- Does it require regenerating `trust/claims.json`? If so, run `generate_claims.py`. Never edit the file by hand.
 
 ---
 

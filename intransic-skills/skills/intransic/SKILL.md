@@ -157,7 +157,7 @@ is not a false claim but no claim at all.
 | Before a release | `prompts/release-validation.md`, gated by `validate_evidence.py --release` |
 | Evidence has moved since last time | `prompts/trust-wall-refresh.md` |
 | Full reassessment, or onboarding someone | `prompts/repository-review.md` |
-| Just checking consistency | `python3 intransic/validation/validate_*.py` |
+| Just checking consistency | `python3 intransic/validation/validate_*.py`, and `generate_claims.py --check` |
 
 ---
 
@@ -201,9 +201,11 @@ confidence. **Create no files.**
 assumptions, information excluded from public assets, likely Foundation
 sections, likely Trust Wall claims, validation approach. **Wait for approval.**
 
-**Step 3 — Generate.** Foundation, internal assets, Trust Wall, validation
+**Step 3 — Generate.** Foundation, internal assets, trust package, validation
 tooling. Copy `templates/`, `schemas/`, `validation/` and `prompts/` into the
-target repository, then fill them in from evidence.
+target repository, then fill them in from evidence. Write the ledger, then
+generate `trust/claims.json` from it with `generate_claims.py`. Never write
+`claims.json` yourself.
 
 **Step 4 — Validate.** Schemas parse; YAML and JSON are valid; evidence paths
 resolve; public claims map to evidence; no secrets in public files; internal and
