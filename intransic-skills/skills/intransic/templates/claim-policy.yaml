@@ -5,9 +5,9 @@ last_updated: 2026-07-25
 principle: >
   A capability is IMPLEMENTED only when the operational path exists. An interface, a mock,
   a design document, a commented-out block, a roadmap entry, a partially-wired module or a
-  dormant service is not sufficient. This repository contains a concrete example: a
-  documented "de-identification" capability whose interface is bound to an implementation
-  that returns its input unchanged (PRIV-002).
+  dormant service is not sufficient. A common shape of the failure: a documented
+  capability whose interface is bound to an implementation that returns its input
+  unchanged.
 
 # ----------------------------------------------------- EVIDENCE REQUIREMENTS
 status_requirements:
@@ -31,8 +31,8 @@ status_requirements:
       - A working implementation for some paths or conditions.
       - An explicit statement of where it does not apply.
     example: >
-      SEC-001 - a global per-IP limit covers the whole API, but the tighter LLM policy is
-      not applied to every AI endpoint.
+      A rate limit that covers the public API but is not applied to the batch endpoints.
+      The claim is 'partial', and its wording says which endpoints are outside it.
   planned:
     requires_all:
       - Design intent evidenced in code, configuration or a decision record.
@@ -85,16 +85,16 @@ security_claims:
     - Inferring protection from the presence of a middleware package.
     - Inferring endpoint protection from a class-level attribute without checking for
       [AllowAnonymous] overrides.
-    - Inferring current state from commit history. A later change may have reverted it -
-      this occurred here (SEC-009); publishing from history would have produced a false claim.
+    - Inferring current state from commit history. A later change may have reverted it,
+      and publishing from history would then produce a false claim.
 
 privacy_claims:
   rule: A privacy claim must account for the whole data lifecycle, not one stage.
   must_consider: [collection, transmission, storage, access, retention, deletion, logs, telemetry, third_party_processors]
   notes: >
     Logs and telemetry are the most commonly overlooked. A system may protect data in its
-    database and still emit it to a monitoring platform. OBS-002 is 'unknown' here for
-    exactly that reason.
+    database and still emit it to a monitoring platform. Until someone has checked what
+    the logs and telemetry carry, the claim's status is 'unknown'.
 
 compliance_claims:
   rule: Never infer legal or standards compliance from good engineering practice.

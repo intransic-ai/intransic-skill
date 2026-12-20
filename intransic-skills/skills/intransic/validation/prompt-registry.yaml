@@ -19,22 +19,22 @@
 # your own (e.g. "0.3.0+acme.1"). Until you do, everything it produces is
 # unattributable, and E-14 says so.
 
-skill_version: "0.3.0"
+skill_version: "0.3.1"
 
 prompts:
   - file: change-review.md
     version: "0.3.0"
     sha256: 62008ce58e01fd063c3e85aefcf3ab0bbcfa1657dfc5037518d40236a37f0600
-    skill_versions: ["0.3.0"]
+    skill_versions: ["0.3.0", "0.3.1"]
   - file: release-validation.md
     version: "0.3.0"
     sha256: 4fbda510309a36ddddcf66c117a909d5831791c104c5464e85ef56909ea41380
-    skill_versions: ["0.3.0"]
+    skill_versions: ["0.3.0", "0.3.1"]
   - file: repository-review.md
     version: "0.3.0"
     sha256: 76c3f8e8fc7f3374c582003e7cfdc0eda3c691e7ebb64a0ef357c81f4cb3fd86
-    skill_versions: ["0.3.0"]
+    skill_versions: ["0.3.0", "0.3.1"]
   - file: trust-wall-refresh.md
     version: "0.3.0"
     sha256: 98a71064cfc17123888368c4c03b6426f59cbebaa2b05a6059156c5c38be8b9f
-    skill_versions: ["0.3.0"]
+    skill_versions: ["0.3.0", "0.3.1"]

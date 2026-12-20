@@ -10,7 +10,7 @@
       "name": "intransic",
       "source": "./intransic-skills",
       "description": "Build or maintain an evidence-backed Foundation and Trust Wall for a repository — a canonical description of what the system actually is, an evidence ledger where every claim traces to a file, test or observation, a restrained public trust package generated from that ledger, and validators that fail when a claim outruns its evidence.",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "author": {
         "name": "Intransic Holdings Pty Ltd",
         "url": "https://intransic.com"

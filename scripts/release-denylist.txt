@@ -1,0 +1,18 @@
+# Text that must never appear in a published release. One Python regular
+# expression per line, matched case-insensitively against every text file the
+# release ships. Blank lines and lines starting with # are ignored.
+#
+# These catch wording that describes one particular assessed system as if it
+# were the reader's own. Templates and examples are copied into every
+# repository the skill is run on, so a finding left in one is published to
+# every user, and into every user's repository.
+
+this repository contains a concrete
+\boccurred here\b
+\bis '?unknown'? here\b
+SecurityContextService
+
+# Internal names and places that have no business in the public skill.
+ascenda
+intransic-skill-dev
+/Users/

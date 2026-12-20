@@ -87,27 +87,32 @@ wording_rules:
     enforced_by: [E-15, T-16]
 
 # ------------------------------------------------------------- DECISION LOG
-decisions:
-  - date: 2026-07-25
-    decision: Conservative posture adopted.
-    rationale: >
-      System handles health-related data and has an unverified test suite. Over-claiming
-      carries materially more downside than under-claiming.
-  - date: 2026-07-25
-    decision: AUTH-003 withheld despite status 'verified'.
-    rationale: >
-      The control is genuinely implemented and verified for SecurityContextService
-      consumers, but AUTH-006 is a live, unremediated exception. Publishing "identity comes
-      only from the verified token" would mislead. Withheld in full rather than hedged - a
-      hedge would also risk signalling an unpatched gap. Restore when AUTH-006 closes.
-  - date: 2026-07-25
-    decision: PRIV-001 (consent) withheld despite a sound implementation.
-    rationale: Tests red (TEST-003). Conservative posture forbids claiming an unverified capability.
-  - date: 2026-07-25
-    decision: De-identification withheld and explicitly disclaimed in trust/privacy.md.
-    rationale: >
-      PRIV-002 contradicted - bound to a pass-through mock. Because internal documentation
-      HAS claimed it, silence would be insufficient; an explicit disclaimer was published.
+decisions: []
+# Record each publication decision here as it is made: what was withheld or published
+# against the default, and why. A reader of the trust package should be able to trace
+# every absence to an entry in this log.
+#
+# The entries below are invented, and show the form only. Delete them and write your own.
+#
+#  - date: 2026-01-15
+#    decision: Conservative posture adopted.
+#    rationale: >
+#      The system handles personal data and its test suite has standing failures.
+#      Over-claiming carries materially more downside than under-claiming.
+#  - date: 2026-01-15
+#    decision: AUTH-003 withheld despite status 'verified'.
+#    rationale: >
+#      The control holds on every path but one, and that exception (AUTH-006) is open.
+#      Publishing the claim would mislead, and a hedged version would signal an unpatched
+#      gap. Withheld in full. Restore when AUTH-006 closes.
+#  - date: 2026-01-15
+#    decision: PRIV-001 withheld despite a sound implementation.
+#    rationale: Its tests are failing (TEST-003). The posture forbids claiming an unverified capability.
+#  - date: 2026-01-15
+#    decision: A capability withheld and explicitly disclaimed in the trust package.
+#    rationale: >
+#      PRIV-002 is contradicted: the interface is bound to an implementation that does
+#      nothing. Internal documentation has claimed it, so silence would be insufficient.
 
 review:
   required_before_publication: true

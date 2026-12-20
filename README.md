@@ -57,7 +57,7 @@ contradiction to record and resolve, not a silent win for either.
 In Claude Code:
 
 ```
-/plugin marketplace add intransic/intransic-skill
+/plugin marketplace add intransic-ai/intransic-skill
 ```
 
 ```

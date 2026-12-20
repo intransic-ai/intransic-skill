@@ -6,6 +6,36 @@ The version in `.claude-plugin/marketplace.json` and
 `intransic-skills/.claude-plugin/plugin.json` must match the most recent
 released entry below. A release is a git tag of the form `v<version>`.
 
+## [0.3.1] — 2026-12-21
+
+No rule, schema, validator or prompt changes. The prompt fingerprints are the
+ones 0.3.0 shipped, and the registry lists them under both releases.
+
+### Fixed
+
+- **The policy templates carried another system's findings.**
+  `templates/claim-policy.yaml` and `templates/publication-policy.yaml` are
+  copied into every repository the process runs on. They still held specifics
+  from the first repository the process was built on: a decision log of four
+  dated publication decisions, and examples worded as findings in the
+  reader's own repository. A new repository inherited a decision
+  log describing decisions nobody there had made. The decision log now ships
+  empty, with invented entries in a comment to show the form, and the examples
+  are worded generally.
+- **The install command in `README.md` named the wrong repository owner.** It
+  read `intransic/intransic-skill`. It is `intransic-ai/intransic-skill`.
+
+### Added
+
+- **A listing icon** at `intransic-skills/.claude-plugin/icon.png`.
+
+### If you installed 0.3.0 or earlier
+
+Your `intransic/config/claim-policy.yaml` and
+`intransic/config/publication-policy.yaml` may still hold the old examples and
+decision log. Nothing reads the decision log, so no validator result changes.
+Remove the entries that are not yours.
+
 ## [0.3.0] — 2026-12-01
 
 Four places where the skill let a statement go further than its evidence:
@@ -165,10 +195,8 @@ expected is missing, fix the ledger entry, not the generated file.
 ### Changed
 
 - **Ownership.** The skill is owned by **Intransic Data Pty Ltd**
-  (`intransic.com`), not by Ascenda One. Licence copyright, plugin author,
-  marketplace owner, homepage and repository URLs updated. The repository moves
-  from `ascendaone-com/intransic-skill` to `intransic/intransic-skill`.
-  Ascenda's role is design partner and first customer — not proprietor.
+  (`intransic.com`). Licence copyright, plugin author, marketplace owner,
+  homepage and repository URLs updated.
 
 - **The origin story is de-identified.** It previously named the subject
   repository and described the dropped enforcement attribute by attribute. That
